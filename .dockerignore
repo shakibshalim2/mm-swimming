@@ -1,0 +1,13 @@
+node_modules
+.next
+.git
+.env
+.env.*
+!.env.example
+storage
+npm-debug.log*
+.claude
+.agents
+.windsurf
+*.md
+!README.md

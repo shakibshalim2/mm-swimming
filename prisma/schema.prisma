@@ -1,0 +1,286 @@
+// MM Swimming Pool Engineering - database schema
+// All prices are whole Bangladeshi Taka (BDT).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Category {
+  id        Int        @id @default(autoincrement())
+  name      String
+  slug      String     @unique
+  parentId  Int?
+  parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children  Category[] @relation("CategoryTree")
+  sortOrder Int        @default(0)
+  products  Product[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([parentId])
+}
+
+model Product {
+  id               Int              @id @default(autoincrement())
+  // Product code. Imported products keep their original code.
+  sku              String?          @unique
+  name             String
+  slug             String           @unique
+  shortDescription String?
+  description      String           @default("")
+  // Regular price
+  price            Int
+  // Discounted price (null = no discount)
+  salePrice        Int?
+  stock            Int              @default(0)
+  inStock          Boolean          @default(true)
+  isFeatured       Boolean          @default(false)
+  isActive         Boolean          @default(true)
+  // Weight in kg
+  weight           Decimal?         @db.Decimal(8, 3)
+  sortOrder        Int              @default(0)
+  categoryId       Int?
+  category         Category?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  images           ProductImage[]
+  variants         ProductVariant[]
+  orderItems       OrderItem[]
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([categoryId])
+  @@index([isActive, sortOrder])
+}
+
+model ProductImage {
+  id        Int     @id @default(autoincrement())
+  productId Int
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  // Public path, e.g. /uploads/products/abc.webp
+  url       String
+  sortOrder Int     @default(0)
+
+  @@index([productId, sortOrder])
+}
+
+// Product options such as size or type, each with its own price
+model ProductVariant {
+  id         Int         @id @default(autoincrement())
+  productId  Int
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  // Label shown to customers, e.g. "5 meter"
+  name       String
+  sku        String?
+  price      Int
+  salePrice  Int?
+  stock      Int         @default(0)
+  inStock    Boolean     @default(true)
+  imageUrl   String?
+  sortOrder  Int         @default(0)
+  orderItems OrderItem[]
+
+  @@index([productId, sortOrder])
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  RETURNED
+  CANCELLED
+}
+
+// Where an order came from: the website checkout, or entered by staff
+enum OrderSource {
+  WEBSITE
+  PHONE
+  WHATSAPP
+  FACEBOOK
+  OTHER
+}
+
+model Order {
+  id            Int         @id @default(autoincrement())
+  orderNumber   String      @unique
+  // Random token for the customer's order confirmation link
+  publicToken   String      @unique
+  customerName  String
+  phone         String
+  email         String?
+  cityName      String
+  zoneName      String
+  areaName      String?
+  address       String
+  note          String?
+  subtotal      Int
+  // Discount given by staff (manual orders / order edit)
+  discount      Int         @default(0)
+  deliveryFee   Int
+  total         Int
+  paymentMethod String      @default("COD")
+  status        OrderStatus @default(PENDING)
+  source        OrderSource @default(WEBSITE)
+  adminNote     String?
+  items         OrderItem[]
+
+  // Courier delivery
+  // "steadfast" for orders sent through the API, or a name typed in by an admin
+  courier          String?
+  consignmentId    String?
+  trackingCode     String?
+  // Status reported by the courier, e.g. in_review, delivered
+  courierStatus    String?
+  // Last error returned by the courier API
+  courierError     String?
+  // Latest tracking message from the courier webhook
+  courierMessage   String?
+  courierUpdatedAt DateTime?
+  sentToCourierAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([phone])
+  @@index([courier])
+}
+
+model OrderItem {
+  id          Int             @id @default(autoincrement())
+  orderId     Int
+  order       Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   Int?
+  product     Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variantId   Int?
+  variant     ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  // Copied at order time so the order stays correct if the product changes later
+  productName String
+  variantName String?
+  imageUrl    String?
+  unitPrice   Int
+  quantity    Int
+  lineTotal   Int
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+// Delivery locations (Pathao courier city / zone / area list)
+model City {
+  id          Int     @id
+  name        String
+  insideDhaka Boolean @default(false)
+  zones       Zone[]
+}
+
+model Zone {
+  id     Int    @id
+  name   String
+  cityId Int
+  city   City   @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  areas  Area[]
+
+  @@index([cityId])
+}
+
+model Area {
+  id     Int    @id
+  name   String
+  zoneId Int
+  zone   Zone   @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+
+  @@index([zoneId])
+}
+
+// Single-row table (id = 1) with settings editable from the admin panel
+model SiteSetting {
+  id                       Int      @id @default(1)
+  deliveryFeeInsideDhaka   Int      @default(80)
+  deliveryFeeOutsideDhaka  Int      @default(150)
+  announcement             String?
+  contactEmail             String?
+  facebookUrl              String?
+  officeAddress            String?
+  metaPixelId              String?
+  gtmId                    String?
+  // Integrations, entered in Admin → Integrations. Secrets are AES-256-GCM encrypted (src/lib/secrets.ts).
+  steadfastApiKeyEnc       String?
+  steadfastSecretKeyEnc    String?
+  steadfastWebhookTokenEnc String?
+  updatedAt                DateTime @updatedAt
+}
+
+model AdminUser {
+  id             Int           @id @default(autoincrement())
+  email          String        @unique
+  name           String
+  passwordHash   String
+  // Increased on password change, which signs out every existing session
+  sessionVersion Int           @default(0)
+  role           AdminRole     @default(OWNER)
+  // Sub-admin access: section keys from src/lib/permissions.ts (ignored for OWNER)
+  permissions    String[]      @default([])
+  // Turned off by the main admin: cannot log in, existing sessions stop working
+  isActive       Boolean       @default(true)
+  lastLoginAt    DateTime?
+  activities     ActivityLog[]
+  createdAt      DateTime      @default(now())
+}
+
+// OWNER: main admin (everything, incl. team and activity history). STAFF: sub-admin with chosen permissions.
+enum AdminRole {
+  OWNER
+  STAFF
+}
+
+enum InquiryStatus {
+  NEW
+  CONTACTED
+  CLOSED
+}
+
+// Service / quotation requests from the contact page
+model Inquiry {
+  id        Int           @id @default(autoincrement())
+  name      String
+  phone     String
+  email     String?
+  service   String?
+  location  String?
+  message   String
+  status    InquiryStatus @default(NEW)
+  adminNote String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([status, createdAt])
+}
+
+// Who did what in the admin panel. Only main admins (OWNER) can see it.
+model ActivityLog {
+  id         Int        @id @default(autoincrement())
+  adminId    Int?
+  admin      AdminUser? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  // Copied so the record stays readable after the account is deleted
+  adminName  String
+  adminEmail String
+  // e.g. order.update, product.delete, auth.login
+  action     String
+  section    String
+  entityId   String?
+  summary    String
+  // Changed fields ({ field: [before, after] }) or other context
+  details    Json?
+  ip         String?
+  createdAt  DateTime   @default(now())
+
+  @@index([createdAt])
+  @@index([adminId, createdAt])
+  @@index([section, createdAt])
+}

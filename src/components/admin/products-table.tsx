@@ -1,0 +1,214 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Copy, ExternalLink, Loader2, Trash2, X } from "lucide-react";
+import { bulkProducts, duplicateProduct } from "@/app/admin/actions/products";
+import { Button } from "@/components/ui/button";
+import { effectivePrice, formatPrice } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { ConfirmButton } from "./confirm-button";
+import { showResult } from "./orders-table";
+import { Card, Pill, inputClass } from "./ui";
+
+export type ProductRow = {
+  id: number;
+  name: string;
+  slug: string;
+  sku: string | null;
+  image: string | null;
+  price: number;
+  salePrice: number | null;
+  stock: number;
+  inStock: boolean;
+  isActive: boolean;
+  isFeatured: boolean;
+  categoryName: string | null;
+  variantCount: number;
+  orderCount: number;
+};
+
+type BulkAction = "activate" | "deactivate" | "in-stock" | "out-of-stock" | "feature" | "unfeature" | "category";
+
+const BULK_OPTIONS: { value: BulkAction; label: string }[] = [
+  { value: "activate", label: "Show on website" },
+  { value: "deactivate", label: "Hide from website" },
+  { value: "in-stock", label: "Mark in stock" },
+  { value: "out-of-stock", label: "Mark out of stock" },
+  { value: "feature", label: "Feature on home page" },
+  { value: "unfeature", label: "Remove from featured" },
+  { value: "category", label: "Move to category…" },
+];
+
+export function ProductsTable({
+  products,
+  categories,
+  canDelete,
+}: {
+  products: ProductRow[];
+  categories: { id: number; name: string; parentId: number | null }[];
+  canDelete: boolean;
+}) {
+  const router = useRouter();
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [action, setAction] = useState<BulkAction>("activate");
+  const [categoryId, setCategoryId] = useState<string>("");
+  const [pending, startTransition] = useTransition();
+  const [running, setRunning] = useState<string | null>(null);
+
+  const ids = products.map((p) => p.id);
+  const selectedIds = [...selected].filter((id) => ids.includes(id));
+  const allSelected = products.length > 0 && selectedIds.length === products.length;
+  const toggle = (id: number) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const run = (name: string, fn: () => Promise<{ ok: boolean; message: string; id?: number }>, after?: (r: { id?: number }) => void) => {
+    setRunning(name);
+    startTransition(async () => {
+      try {
+        const result = await fn();
+        showResult(result);
+        if (result.ok) after?.(result);
+      } catch {
+        showResult({ ok: false, message: "কিছু একটা সমস্যা হয়েছে" });
+      } finally {
+        setRunning(null);
+      }
+    });
+  };
+  const spin = (name: string) => (pending && running === name ? <Loader2 className="animate-spin" /> : null);
+
+  if (products.length === 0) {
+    return <Card className="p-12 text-center text-sm text-muted-foreground">কোনো প্রোডাক্ট পাওয়া যায়নি।</Card>;
+  }
+
+  return (
+    <>
+      <Card className="overflow-hidden">
+        <div className="flex items-center gap-3 border-b bg-muted/50 px-3 py-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          <input
+            type="checkbox"
+            checked={allSelected}
+            onChange={() => setSelected(allSelected ? new Set() : new Set(ids))}
+            aria-label="Select all"
+            className="size-4 accent-[var(--ocean)]"
+          />
+          <span className="flex-1">Product</span>
+          <span className="hidden w-28 text-right sm:block">Price</span>
+          <span className="hidden w-32 md:block">Status</span>
+          <span className="w-20 text-right">Actions</span>
+        </div>
+        <ul className="divide-y">
+          {products.map((p) => (
+            <li key={p.id} className={cn("flex items-center gap-3 px-3 py-2.5", selected.has(p.id) && "bg-secondary/60", !p.isActive && "opacity-70")}>
+              <input
+                type="checkbox"
+                checked={selected.has(p.id)}
+                onChange={() => toggle(p.id)}
+                aria-label={`Select ${p.name}`}
+                className="size-4 shrink-0 accent-[var(--ocean)]"
+              />
+              <Link href={`/admin/products/${p.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+                <span className="relative size-12 shrink-0 overflow-hidden rounded-md border bg-white">
+                  {p.image && <Image src={p.image} alt="" fill sizes="48px" className="object-contain p-0.5" />}
+                </span>
+                <span className="min-w-0">
+                  <span className="line-clamp-1 text-sm font-semibold hover:text-ocean">{p.name}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {[p.sku, p.categoryName ?? "No category", p.variantCount ? `${p.variantCount} options` : null, `${p.orderCount} sold lines`]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                  <span className="mt-1 flex flex-wrap gap-1 md:hidden">
+                    <Pill tone={p.isActive ? "green" : "neutral"}>{p.isActive ? "Visible" : "Hidden"}</Pill>
+                    {!p.inStock && <Pill tone="red">Out of stock</Pill>}
+                    <span className="text-xs font-bold sm:hidden">{formatPrice(effectivePrice(p))}</span>
+                  </span>
+                </span>
+              </Link>
+              <span className="hidden w-28 text-right text-sm sm:block">
+                <span className="font-bold">{formatPrice(effectivePrice(p))}</span>
+                {p.salePrice !== null && <span className="block text-xs text-muted-foreground line-through">{formatPrice(p.price)}</span>}
+              </span>
+              <span className="hidden w-32 flex-wrap gap-1 md:flex">
+                <Pill tone={p.isActive ? "green" : "neutral"}>{p.isActive ? "Visible" : "Hidden"}</Pill>
+                {!p.inStock && <Pill tone="red">Out of stock</Pill>}
+                {p.isFeatured && <Pill tone="amber">Featured</Pill>}
+              </span>
+              <span className="flex w-20 justify-end gap-1">
+                <button
+                  type="button"
+                  title="Duplicate"
+                  className="grid size-8 place-items-center rounded-md hover:bg-muted"
+                  disabled={pending}
+                  onClick={() => run(`dup-${p.id}`, () => duplicateProduct(p.id), (r) => r.id && router.push(`/admin/products/${r.id}`))}
+                >
+                  {spin(`dup-${p.id}`) ?? <Copy className="size-4" />}
+                </button>
+                <a href={`/products/${p.slug}`} target="_blank" title="View on website" className="grid size-8 place-items-center rounded-md hover:bg-muted">
+                  <ExternalLink className="size-4" />
+                </a>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      {selectedIds.length > 0 && (
+        <>
+          <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-white/95 shadow-[0_-8px_24px_rgb(0_0_0/0.08)] backdrop-blur lg:left-60">
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 p-3 md:px-6">
+              <span className="flex items-center gap-2 text-sm font-bold">
+                <button type="button" onClick={() => setSelected(new Set())} aria-label="Clear selection" className="rounded-sm p-1 hover:bg-muted">
+                  <X className="size-4" />
+                </button>
+                {selectedIds.length} selected
+              </span>
+              <select value={action} onChange={(e) => setAction(e.target.value as BulkAction)} className={cn(inputClass, "w-52")} aria-label="Bulk action">
+                {BULK_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+              {action === "category" && (
+                <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={cn(inputClass, "w-48")} aria-label="Category">
+                  <option value="">No category</option>
+                  {categories.map((c) => <option key={c.id} value={c.id}>{c.parentId ? "— " : ""}{c.name}</option>)}
+                </select>
+              )}
+              <Button
+                size="sm"
+                className="h-9"
+                disabled={pending}
+                onClick={() =>
+                  run("bulk", () =>
+                    bulkProducts({ ids: selectedIds, action, categoryId: action === "category" && categoryId ? Number(categoryId) : null }),
+                  )
+                }
+              >
+                {spin("bulk")} Apply
+              </Button>
+              {canDelete && (
+              <div className="ml-auto">
+                <ConfirmButton
+                  title={`${selectedIds.length} টি প্রোডাক্ট ডিলিট করবেন?`}
+                  description="প্রোডাক্ট ডিলিট হলে আগের অর্ডারগুলো ঠিক থাকবে, কিন্তু প্রোডাক্টটি আর ফেরত আনা যাবে না। শুধু লুকাতে চাইলে 'Hide from website' ব্যবহার করুন।"
+                  onConfirm={() => run("delete", () => bulkProducts({ ids: selectedIds, action: "delete" }), () => setSelected(new Set()))}
+                  disabled={pending}
+                >
+                  {spin("delete") ?? <Trash2 />} Delete
+                </ConfirmButton>
+              </div>
+              )}
+            </div>
+          </div>
+          <div className="h-20" aria-hidden="true" />
+        </>
+      )}
+    </>
+  );
+}

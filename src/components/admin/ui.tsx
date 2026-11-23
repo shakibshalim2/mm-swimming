@@ -1,0 +1,89 @@
+import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
+
+export const ORDER_STATUSES = [
+  "PENDING",
+  "CONFIRMED",
+  "PROCESSING",
+  "SHIPPED",
+  "DELIVERED",
+  "RETURNED",
+  "CANCELLED",
+] as const;
+
+export type OrderStatusValue = (typeof ORDER_STATUSES)[number];
+
+export const STATUS_LABEL: Record<OrderStatusValue, string> = {
+  PENDING: "Pending",
+  CONFIRMED: "Confirmed",
+  PROCESSING: "Processing",
+  SHIPPED: "Shipped",
+  DELIVERED: "Delivered",
+  RETURNED: "Returned",
+  CANCELLED: "Cancelled",
+};
+
+const STATUS_STYLE: Record<OrderStatusValue, string> = {
+  PENDING: "bg-amber-100 text-amber-800 ring-amber-200",
+  CONFIRMED: "bg-sky-100 text-sky-800 ring-sky-200",
+  PROCESSING: "bg-indigo-100 text-indigo-800 ring-indigo-200",
+  SHIPPED: "bg-violet-100 text-violet-800 ring-violet-200",
+  DELIVERED: "bg-emerald-100 text-emerald-800 ring-emerald-200",
+  RETURNED: "bg-orange-100 text-orange-800 ring-orange-200",
+  CANCELLED: "bg-rose-100 text-rose-800 ring-rose-200",
+};
+
+export function StatusBadge({ status }: { status: OrderStatusValue }) {
+  return (
+    <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset", STATUS_STYLE[status])}>
+      {STATUS_LABEL[status]}
+    </span>
+  );
+}
+
+export function Pill({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "green" | "red" | "blue" | "amber" }) {
+  const tones = {
+    neutral: "bg-muted text-muted-foreground ring-border",
+    green: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+    red: "bg-rose-50 text-rose-700 ring-rose-200",
+    blue: "bg-sky-50 text-sky-700 ring-sky-200",
+    amber: "bg-amber-50 text-amber-700 ring-amber-200",
+  };
+  return (
+    <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset", tones[tone])}>
+      {children}
+    </span>
+  );
+}
+
+export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
+  return (
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-extrabold text-ocean-deep">{title}</h1>
+        {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+    </div>
+  );
+}
+
+export function Card({ className, children }: { className?: string; children: ReactNode }) {
+  return <div className={cn("rounded-lg border bg-card shadow-xs", className)}>{children}</div>;
+}
+
+export const inputClass =
+  "h-9 w-full rounded-md border border-input bg-white px-3 text-sm outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/20 disabled:bg-muted";
+
+export const labelClass = "mb-1 block text-xs font-semibold text-muted-foreground uppercase tracking-wide";
+
+export const ORDER_SOURCES = ["WEBSITE", "PHONE", "WHATSAPP", "FACEBOOK", "OTHER"] as const;
+export type OrderSourceValue = (typeof ORDER_SOURCES)[number];
+
+export const SOURCE_LABEL: Record<OrderSourceValue, string> = {
+  WEBSITE: "Website",
+  PHONE: "Phone call",
+  WHATSAPP: "WhatsApp",
+  FACEBOOK: "Facebook",
+  OTHER: "Other",
+};

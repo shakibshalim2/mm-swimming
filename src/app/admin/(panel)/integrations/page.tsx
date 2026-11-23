@@ -1,0 +1,34 @@
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { IntegrationsPanel } from "@/components/admin/integrations-panel";
+import { PageHeader } from "@/components/admin/ui";
+import { site } from "@/config/site";
+import { requirePermissionPage } from "@/lib/auth";
+import { getIntegrationStatus } from "@/lib/integrations";
+import { hasPermission } from "@/lib/permissions";
+
+export const metadata: Metadata = { title: "Integrations" };
+
+export default async function IntegrationsPage() {
+  const admin = await requirePermissionPage("integrations");
+  const status = await getIntegrationStatus();
+
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? (host?.startsWith("localhost") ? "http" : "https");
+  const origin = (process.env.NEXT_PUBLIC_SITE_URL || (host ? `${proto}://${host}` : site.url)).replace(/\/$/, "");
+
+  return (
+    <>
+      <PageHeader
+        title="Integrations"
+        description="API key ও token এখানে বসান। সব key এনক্রিপ্ট করে (লক করে) সেভ হয়, পুরো key আর কোথাও দেখানো হয় না।"
+      />
+      <IntegrationsPanel
+        status={status}
+        webhookUrl={`${origin}/api/steadfast/webhook`}
+        canRemove={hasPermission(admin, "delete")}
+      />
+    </>
+  );
+}

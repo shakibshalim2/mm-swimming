@@ -1,0 +1,50 @@
+# MM Swimming Pool Engineering — Website & Shop
+
+Online shop and company website for MM Swimming Pool Engineering (swimming pools, fountains,
+water treatment and pool equipment). Customers order with Cash on Delivery; orders are managed
+and sent to Steadfast Courier from the admin panel.
+
+## Tech stack
+
+- Next.js 16 (App Router, Cache Components), React 19, TypeScript
+- Tailwind CSS 4 + shadcn/ui (Base UI)
+- PostgreSQL 18 + Prisma 7
+- Zod, React Hook Form, Zustand (cart)
+- Docker + Nginx on a VPS; product images stored on the VPS disk
+
+## Run locally
+
+Requirements: Node.js 24, Docker.
+
+```bash
+cp .env.example .env          # then fill in the values
+npm install
+docker compose up -d          # PostgreSQL on localhost:5434
+npm run db:migrate            # create tables
+npm run db:seed               # products, delivery areas, first admin
+npm run dev                   # http://localhost:3001
+```
+
+Admin panel: http://localhost:3001/admin (login from `ADMIN_EMAIL` / `ADMIN_PASSWORD`).
+
+## Useful commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server on port 3001 |
+| `npm run build` | Production build |
+| `npm run db:migrate` | Apply schema changes in development |
+| `npm run db:seed` | Load products/areas/admin (safe to re-run) |
+| `npm run db:studio` | Browse the database |
+| `npm run catalog:snapshot` | Re-download the reference catalog into `prisma/data/` |
+
+## Where things are
+
+- `src/config/site.ts` — phone numbers, services, page text
+- `src/app/(shop)` — public website (home, products, checkout, order confirmation, track order, about, contact/quote form, policy pages)
+- `src/app/admin` — admin panel (dashboard, orders + manual orders + CSV export, customers, inquiries, products, categories, team/staff, settings)
+- `src/app/api/steadfast/webhook` — Steadfast status webhook (auto-updates delivered/returned orders)
+- `src/lib/steadfast.ts` — Steadfast Courier API
+- `prisma/schema.prisma` — database tables; `prisma/data/` — catalog snapshot and images
+
+Deployment: see [DEPLOY.md](DEPLOY.md).

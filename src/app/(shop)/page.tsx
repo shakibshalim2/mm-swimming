@@ -8,6 +8,7 @@ import { WhatsAppIcon } from "@/components/shop/icons";
 import { buttonVariants } from "@/components/ui/button";
 import { clientTypes, highlights, services, site, whatsappLink } from "@/config/site";
 import { getCategories, getFeaturedProducts } from "@/lib/catalog";
+import { shopCategories } from "@/lib/catalog-filters";
 import { cn } from "@/lib/utils";
 
 const highlightIcons = [Cpu, Users, ShieldCheck, Headset];
@@ -162,7 +163,7 @@ function Services() {
 
 async function CategoryLinks() {
   await connection();
-  const categories = (await getCategories()).filter((c) => c.parentId !== null && c.productCount > 0);
+  const categories = shopCategories(await getCategories());
   return (
     <nav aria-label="Product categories" className="flex flex-wrap gap-2">
       {categories.map((c) => (

@@ -44,20 +44,16 @@ export function ProductCard({ product, priority = false }: { product: ProductCar
           {subtitle && <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{subtitle}</p>}
         </Link>
         <div className="mt-auto pt-2">
-          {off > 0 && (
-            <p className="text-xs text-muted-foreground line-through">{formatPrice(product.price)}</p>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-base font-extrabold text-ocean-deep">
-              {product.hasVariants && <span className="mr-1 text-xs font-medium text-muted-foreground">from</span>}
-              {formatPrice(effectivePrice(product))}
-            </span>
-            {off > 0 && (
-              <span className="rounded-sm border px-1.5 py-0.5 text-[0.68rem] font-semibold text-sale">
-                Save {formatPrice(product.price - effectivePrice(product))}
-              </span>
-            )}
+          {product.hasVariants && <p className="text-[0.7rem] font-medium text-muted-foreground">Starting from</p>}
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <span className="text-base font-extrabold text-ocean-deep sm:text-lg">{formatPrice(effectivePrice(product))}</span>
+            {off > 0 && <span className="text-xs text-muted-foreground line-through">{formatPrice(product.price)}</span>}
           </div>
+          {off > 0 && (
+            <p className="mt-0.5 hidden text-xs font-semibold text-sale sm:block">
+              Save {formatPrice(product.price - effectivePrice(product))}
+            </p>
+          )}
         </div>
         <AddToCartButton product={product} />
       </div>

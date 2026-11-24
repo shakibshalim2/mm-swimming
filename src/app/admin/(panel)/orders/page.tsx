@@ -114,9 +114,9 @@ export default async function OrdersPage(props: PageProps<"/admin/orders">) {
       </div>
 
       <Card className="mb-4 space-y-3 p-3">
-        <Form action="/admin/orders" className="flex flex-wrap items-end gap-2">
+        <Form action="/admin/orders" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end">
           {filters.status && <input type="hidden" name="status" value={filters.status} />}
-          <div className="relative min-w-56 flex-1">
+          <div className="relative col-span-2 sm:min-w-56 sm:flex-1">
             <Search className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
             <input
               name="q"
@@ -127,28 +127,28 @@ export default async function OrdersPage(props: PageProps<"/admin/orders">) {
               className={cn(inputClass, "pl-9")}
             />
           </div>
-          <select name="courier" defaultValue={filters.courier ?? ""} aria-label="Courier" className={cn(inputClass, "w-auto")}>
+          <select name="courier" defaultValue={filters.courier ?? ""} aria-label="Courier" className={cn(inputClass, "sm:w-auto")}>
             <option value="">All courier</option>
             <option value="not-sent">Not sent to courier</option>
             <option value="sent">Sent to courier</option>
           </select>
-          <select name="source" defaultValue={filters.source ?? ""} aria-label="Order source" className={cn(inputClass, "w-auto")}>
+          <select name="source" defaultValue={filters.source ?? ""} aria-label="Order source" className={cn(inputClass, "sm:w-auto")}>
             <option value="">All sources</option>
             {ORDER_SOURCES.map((s) => (
               <option key={s} value={s}>{SOURCE_LABEL[s]}</option>
             ))}
           </select>
-          <label className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
+          <label className="flex flex-col gap-1 text-xs font-semibold text-muted-foreground sm:flex-row sm:items-center">
             From
-            <input type="date" name="from" defaultValue={filters.from} max={today} className={cn(inputClass, "w-auto")} />
+            <input type="date" name="from" defaultValue={filters.from} max={today} className={cn(inputClass, "sm:w-auto")} />
           </label>
-          <label className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
+          <label className="flex flex-col gap-1 text-xs font-semibold text-muted-foreground sm:flex-row sm:items-center">
             To
-            <input type="date" name="to" defaultValue={filters.to} max={today} className={cn(inputClass, "w-auto")} />
+            <input type="date" name="to" defaultValue={filters.to} max={today} className={cn(inputClass, "sm:w-auto")} />
           </label>
-          <button className="h-9 rounded-md bg-ocean px-4 text-sm font-semibold text-white hover:bg-ocean-deep">Filter</button>
+          <button className="col-span-2 h-10 rounded-md bg-ocean px-4 text-sm font-semibold text-white hover:bg-ocean-deep sm:h-9">Filter</button>
           {hasFilters && (
-            <Link href={filters.status ? `/admin/orders?status=${filters.status}` : "/admin/orders"} className="self-center text-sm font-semibold text-ocean hover:underline">
+            <Link href={filters.status ? `/admin/orders?status=${filters.status}` : "/admin/orders"} className="col-span-2 self-center text-center text-sm font-semibold text-ocean hover:underline">
               Clear
             </Link>
           )}

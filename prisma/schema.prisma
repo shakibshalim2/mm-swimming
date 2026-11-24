@@ -213,6 +213,10 @@ model SiteSetting {
   steadfastApiKeyEnc       String?
   steadfastSecretKeyEnc    String?
   steadfastWebhookTokenEnc String?
+  // AI chat assistant (DeepSeek). The chat bubble shows only when a key is saved and it is switched on.
+  deepseekApiKeyEnc        String?
+  aiModel                  String?
+  aiEnabled                Boolean  @default(true)
   updatedAt                DateTime @updatedAt
 }
 

@@ -73,7 +73,7 @@ export function Card({ className, children }: { className?: string; children: Re
 }
 
 export const inputClass =
-  "h-9 w-full rounded-md border border-input bg-white px-3 text-sm outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/20 disabled:bg-muted";
+  "h-10 w-full rounded-md border border-input bg-white px-3 text-base outline-none sm:h-9 sm:text-sm transition focus:border-ring focus:ring-3 focus:ring-ring/20 disabled:bg-muted";
 
 export const labelClass = "mb-1 block text-xs font-semibold text-muted-foreground uppercase tracking-wide";
 

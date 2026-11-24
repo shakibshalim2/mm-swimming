@@ -128,6 +128,8 @@ export async function getProducts(filters: ProductFilters) {
             OR: [
               { name: { contains: q, mode: "insensitive" } },
               { sku: { contains: q, mode: "insensitive" } },
+              { shortDescription: { contains: q, mode: "insensitive" } },
+              { category: { name: { contains: q, mode: "insensitive" } } },
             ],
           }
         : {}),
@@ -260,6 +262,8 @@ export type PublicSettings = {
   contactEmail: string | null;
   facebookUrl: string | null;
   officeAddress: string | null;
+  /** AI chat bubble: a DeepSeek key is saved and the admin switched it on. */
+  aiChat: boolean;
 };
 
 export async function getSettings(): Promise<PublicSettings> {
@@ -277,6 +281,7 @@ export async function getSettings(): Promise<PublicSettings> {
     contactEmail: s?.contactEmail ?? null,
     facebookUrl: s?.facebookUrl ?? null,
     officeAddress: s?.officeAddress ?? null,
+    aiChat: !!s?.aiEnabled && !!s?.deepseekApiKeyEnc,
   };
 }
 

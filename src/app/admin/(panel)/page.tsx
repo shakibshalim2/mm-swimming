@@ -76,14 +76,14 @@ export default async function DashboardPage() {
         </Link>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {stats.map((s) => (
-          <Card key={s.label} className="p-5">
+          <Card key={s.label} className="p-3.5 sm:p-5">
             <div className="flex items-start justify-between">
               <p className="font-bangla text-sm font-semibold text-muted-foreground">{s.label}</p>
-              <s.icon className="size-5 text-ocean" />
+              <s.icon className="size-5 shrink-0 text-ocean" />
             </div>
-            <p className="mt-2 text-2xl font-extrabold text-ocean-deep">{s.value}</p>
+            <p className="mt-2 text-xl font-extrabold break-words text-ocean-deep sm:text-2xl">{s.value}</p>
             <p className="text-xs text-muted-foreground">{s.sub}</p>
           </Card>
         ))}
@@ -119,11 +119,11 @@ export default async function DashboardPage() {
               {recent.map((o) => (
                 <li key={o.id}>
                   <Link href={`/admin/orders/${o.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 hover:bg-muted/60">
-                    <span className="font-bold">{o.orderNumber}</span>
-                    <span className="min-w-0 flex-1 truncate text-sm">{o.customerName} · {o.phone}</span>
+                    <span className="mr-auto font-bold sm:mr-0">{o.orderNumber}</span>
+                    <span className="order-last w-full min-w-0 truncate text-sm sm:order-none sm:w-auto sm:flex-1">{o.customerName} · {o.phone}</span>
                     <span className="text-sm font-semibold">{formatPrice(o.total)}</span>
                     <StatusBadge status={o.status} />
-                    <span className="w-full text-xs text-muted-foreground sm:w-auto">{formatDateTime(o.createdAt)}</span>
+                    <span className="order-last w-full text-xs text-muted-foreground sm:order-none sm:w-auto">{formatDateTime(o.createdAt)}</span>
                   </Link>
                 </li>
               ))}

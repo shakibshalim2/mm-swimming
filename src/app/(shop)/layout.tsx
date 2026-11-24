@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AnnouncementBar } from "@/components/shop/announcement-bar";
 import { CartSheet } from "@/components/shop/cart-sheet";
+import { ChatWidget } from "@/components/shop/chat/chat-widget";
 import { Footer } from "@/components/shop/footer";
 import { Header } from "@/components/shop/header";
 import { WhatsAppFloat } from "@/components/shop/whatsapp-float";
@@ -15,6 +16,9 @@ export default function ShopLayout({ children }: LayoutProps<"/">) {
       <Footer />
       <CartSheet />
       <WhatsAppFloat />
+      <Suspense fallback={null}>
+        <ChatWidget />
+      </Suspense>
       <Suspense fallback={null}>
         <TrackingScripts />
       </Suspense>

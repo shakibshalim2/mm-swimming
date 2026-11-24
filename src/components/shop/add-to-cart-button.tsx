@@ -10,7 +10,7 @@ import { effectivePrice } from "@/lib/format";
 import { track } from "@/lib/tracking";
 import { cn } from "@/lib/utils";
 
-const btn = cn(buttonVariants({ size: "lg" }), "mt-2 h-9 w-full font-semibold");
+const btn = cn(buttonVariants({ size: "lg" }), "mt-2 h-10 w-full font-semibold");
 
 /** Product card button. Products with options open the product page instead. */
 export function AddToCartButton({ product }: { product: ProductCardData }) {

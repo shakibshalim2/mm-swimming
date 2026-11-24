@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { AiSettingsCard } from "@/components/admin/ai-settings-card";
 import { IntegrationsPanel } from "@/components/admin/integrations-panel";
 import { PageHeader } from "@/components/admin/ui";
 import { site } from "@/config/site";
+import { AI_MODELS, getAiStatus } from "@/lib/ai/config";
 import { requirePermissionPage } from "@/lib/auth";
 import { getIntegrationStatus } from "@/lib/integrations";
 import { hasPermission } from "@/lib/permissions";
@@ -11,7 +13,7 @@ export const metadata: Metadata = { title: "Integrations" };
 
 export default async function IntegrationsPage() {
   const admin = await requirePermissionPage("integrations");
-  const status = await getIntegrationStatus();
+  const [status, aiStatus] = await Promise.all([getIntegrationStatus(), getAiStatus()]);
 
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host");
@@ -29,6 +31,9 @@ export default async function IntegrationsPage() {
         webhookUrl={`${origin}/api/steadfast/webhook`}
         canRemove={hasPermission(admin, "delete")}
       />
+      <div className="mt-6">
+        <AiSettingsCard status={aiStatus} models={AI_MODELS} canRemove={hasPermission(admin, "delete")} />
+      </div>
     </>
   );
 }

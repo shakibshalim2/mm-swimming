@@ -19,7 +19,7 @@ Requirements: Node.js 24, Docker.
 ```bash
 cp .env.example .env          # then fill in the values
 npm install
-docker compose up -d          # PostgreSQL on localhost:5434
+docker compose up -d          # PostgreSQL on localhost:5435
 npm run db:migrate            # create tables
 npm run db:seed               # products, delivery areas, first admin
 npm run dev                   # http://localhost:3001
@@ -45,6 +45,8 @@ Admin panel: http://localhost:3001/admin (login from `ADMIN_EMAIL` / `ADMIN_PASS
 - `src/app/admin` — admin panel (dashboard, orders + manual orders + CSV export, customers, inquiries, products, categories, team/staff, settings)
 - `src/app/api/steadfast/webhook` — Steadfast status webhook (auto-updates delivered/returned orders)
 - `src/lib/steadfast.ts` — Steadfast Courier API
+- `src/lib/ai/` + `src/app/api/chat` + `src/components/shop/chat/` — AI chat assistant (DeepSeek key from Admin → Integrations)
+- `src/components/shop/catalog/` — product listing filters (categories come from the database)
 - `prisma/schema.prisma` — database tables; `prisma/data/` — catalog snapshot and images
 
 Deployment: see [DEPLOY.md](DEPLOY.md).

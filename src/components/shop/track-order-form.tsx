@@ -9,7 +9,7 @@ import { formatDateTime, formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const fieldClass =
-  "h-11 w-full rounded-md border border-input bg-white px-3 text-sm outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/20";
+  "h-11 w-full rounded-md border border-input bg-white px-3 text-base outline-none transition sm:text-sm focus:border-ring focus:ring-3 focus:ring-ring/20";
 
 const STEPS = [
   { key: "PENDING", label: "অর্ডার গ্রহণ" },

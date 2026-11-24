@@ -80,6 +80,17 @@ updates by itself. Keys are stored encrypted with a key derived from `AUTH_SECRE
 change `AUTH_SECRET`, enter the keys again.
 The "Sync courier status" button in Orders still works as a manual fallback.
 
+## 6. AI chat assistant (DeepSeek)
+
+1. Create an API key at platform.deepseek.com (top up a small balance; Flash costs very little).
+2. Admin → Integrations → **AI Chat Assistant**: paste the key, pick the model, Save, then **Test**.
+
+The chat bubble appears on the website as soon as a key is saved and switched on, and disappears
+when it is switched off or the key is removed. The assistant answers from the live product list,
+prices and delivery fees, so nothing else needs to be set up. Visitors are limited to 8 messages a
+minute and 150 a day per IP, and only pages on this site can call `/api/chat`.
+Nginx streams the replies (the route sends `X-Accel-Buffering: no`).
+
 ## Updating the site
 
 ```bash

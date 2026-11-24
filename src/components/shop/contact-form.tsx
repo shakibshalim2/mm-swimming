@@ -9,7 +9,7 @@ import { track } from "@/lib/tracking";
 import { cn } from "@/lib/utils";
 
 const fieldClass =
-  "w-full rounded-md border border-input bg-white px-3 text-sm outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/20 aria-invalid:border-destructive";
+  "w-full rounded-md border border-input bg-white px-3 text-base outline-none transition sm:text-sm focus:border-ring focus:ring-3 focus:ring-ring/20 aria-invalid:border-destructive";
 
 const empty = { name: "", phone: "", email: "", service: "", location: "", message: "", website: "" };
 

@@ -4,7 +4,8 @@ import { cacheLife } from "next/cache";
 import { connection } from "next/server";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { services, site, whatsappLink } from "@/config/site";
-import { getSettings } from "@/lib/catalog";
+import { getCategories, getSettings } from "@/lib/catalog";
+import { shopCategories } from "@/lib/catalog-filters";
 import { Logo } from "./logo";
 import { FacebookIcon, WhatsAppIcon } from "./icons";
 
@@ -26,6 +27,19 @@ async function FacebookLink() {
       <FacebookIcon className="size-4" />
     </a>
   );
+}
+
+/** Shop categories from admin → Categories. */
+async function CategoryItems() {
+  await connection();
+  const cats = shopCategories(await getCategories()).slice(0, 4);
+  return cats.map((c) => (
+    <li key={c.id}>
+      <Link href={`/products?category=${c.slug}`} className="hover:text-aqua">
+        {c.name}
+      </Link>
+    </li>
+  ));
 }
 
 /** Email and office address from admin Settings. */
@@ -52,8 +66,8 @@ async function ContactDetails() {
 export function Footer() {
   return (
     <footer className="mt-auto bg-ocean-deep text-white/80">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1.2fr]">
-        <div className="space-y-4 sm:col-span-2 lg:col-span-1">
+      <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-6 gap-y-8 px-4 py-10 md:gap-10 md:py-12 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1.2fr]">
+        <div className="col-span-2 space-y-4 lg:col-span-1">
           <Logo inverted />
           <p className="font-bangla text-sm leading-relaxed">{site.description}</p>
           <div className="flex gap-2">
@@ -69,7 +83,7 @@ export function Footer() {
           </div>
         </div>
 
-        <div>
+        <div className="col-span-2 sm:col-span-1">
           <h2 className="mb-4 text-sm font-bold tracking-wider text-white uppercase">Services</h2>
           <ul className="space-y-2 text-sm">
             {services.slice(0, 6).map((s) => (
@@ -86,8 +100,9 @@ export function Footer() {
           <h2 className="mb-4 text-sm font-bold tracking-wider text-white uppercase">Shop</h2>
           <ul className="space-y-2 text-sm">
             <li><Link href="/products" className="hover:text-aqua">All Products</Link></li>
-            <li><Link href="/products?category=swimming-accessories" className="hover:text-aqua">Pool Accessories</Link></li>
-            <li><Link href="/products?category=water-purifiers" className="hover:text-aqua">Water Purifiers</Link></li>
+            <Suspense fallback={null}>
+              <CategoryItems />
+            </Suspense>
             <li><Link href="/track-order" className="hover:text-aqua">Track Order</Link></li>
             <li><Link href="/checkout" className="hover:text-aqua">Checkout</Link></li>
           </ul>
@@ -104,7 +119,7 @@ export function Footer() {
           </ul>
         </div>
 
-        <div>
+        <div className="col-span-2 sm:col-span-1">
           <h2 className="mb-4 text-sm font-bold tracking-wider text-white uppercase">Contact</h2>
           <ul className="space-y-3 text-sm">
             <li>

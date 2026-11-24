@@ -78,10 +78,10 @@ export function IntegrationsPanel({ status, webhookUrl, canRemove }: { status: S
         </p>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         {/* Steadfast API keys */}
         <Card className="p-4 md:p-5">
-          <div className="mb-1 flex items-center justify-between gap-2">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-bold text-ocean-deep">Steadfast Courier API</h2>
             <State ok={status.steadfastReady} yes="Connected" no="সেট করা নেই" />
           </div>
@@ -151,7 +151,7 @@ export function IntegrationsPanel({ status, webhookUrl, canRemove }: { status: S
 
         {/* Webhook */}
         <Card className="p-4 md:p-5">
-          <div className="mb-1 flex items-center justify-between gap-2">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-bold text-ocean-deep">Steadfast auto status (webhook)</h2>
             <State ok={status.webhookReady} yes="Token সেট করা আছে" no="Token নেই" />
           </div>
@@ -162,7 +162,7 @@ export function IntegrationsPanel({ status, webhookUrl, canRemove }: { status: S
             <div>
               <span className={labelClass}>Callback URL</span>
               <div className="flex gap-2">
-                <code className="flex-1 truncate rounded-md border bg-muted/50 px-3 py-2 text-xs">{webhookUrl}</code>
+                <code className="min-w-0 flex-1 truncate rounded-md border bg-muted/50 px-3 py-2 text-xs">{webhookUrl}</code>
                 <Button type="button" size="sm" variant="outline" className="h-9" onClick={() => copy(webhookUrl)} aria-label="Copy URL">
                   <Copy />
                 </Button>
@@ -171,7 +171,7 @@ export function IntegrationsPanel({ status, webhookUrl, canRemove }: { status: S
             <div>
               <span className={labelClass}>Auth token</span>
               <div className="flex gap-2">
-                <code className="flex-1 truncate rounded-md border bg-muted/50 px-3 py-2 font-mono text-xs">
+                <code className="min-w-0 flex-1 truncate rounded-md border bg-muted/50 px-3 py-2 font-mono text-xs">
                   {token ?? status.steadfastWebhookToken ?? "— এখনো তৈরি হয়নি —"}
                 </code>
                 {token ? (

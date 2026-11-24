@@ -120,7 +120,7 @@ export function ProductsTable({
                   {p.image && <Image src={p.image} alt="" fill sizes="48px" className="object-contain p-0.5" />}
                 </span>
                 <span className="min-w-0">
-                  <span className="line-clamp-1 text-sm font-semibold hover:text-ocean">{p.name}</span>
+                  <span className="line-clamp-2 text-sm font-semibold hover:text-ocean">{p.name}</span>
                   <span className="block text-xs text-muted-foreground">
                     {[p.sku, p.categoryName ?? "No category", p.variantCount ? `${p.variantCount} options` : null, `${p.orderCount} sold lines`]
                       .filter(Boolean)

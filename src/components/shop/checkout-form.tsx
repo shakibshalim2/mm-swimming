@@ -19,7 +19,7 @@ import { useCartSync } from "./use-cart-sync";
 type Option = { id: number; name: string };
 
 const fieldClass =
-  "h-11 w-full rounded-md border border-input bg-white px-3 text-sm outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/20 aria-invalid:border-destructive disabled:bg-muted disabled:text-muted-foreground";
+  "h-11 w-full rounded-md border border-input bg-white px-3 text-base outline-none transition sm:text-sm focus:border-ring focus:ring-3 focus:ring-ring/20 aria-invalid:border-destructive disabled:bg-muted disabled:text-muted-foreground";
 
 export function useLocationOptions(param: "city" | "zone", value: string) {
   const [state, setState] = useState<{ key: string; options: Option[] }>({ key: "", options: [] });

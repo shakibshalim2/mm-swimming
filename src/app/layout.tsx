@@ -1,12 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Hind_Siliguri, Montserrat } from "next/font/google";
+import { Anek_Bangla, Hind_Siliguri } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { site } from "@/config/site";
+import { baseOpenGraph } from "@/lib/seo";
 import "./globals.css";
 
-const montserrat = Montserrat({
-  variable: "--font-montserrat",
-  subsets: ["latin"],
+// Headings: Anek Bangla (matching Bangla + Latin, narrow width axis). Body: Hind Siliguri.
+const anek = Anek_Bangla({
+  variable: "--font-anek",
+  subsets: ["bengali", "latin"],
+  axes: ["wdth"],
   display: "swap",
 });
 
@@ -24,20 +27,27 @@ export const metadata: Metadata = {
     template: `%s | ${site.shortName}`,
   },
   description: site.seoDescription,
-  openGraph: {
-    type: "website",
-    siteName: site.name,
-    locale: "bn_BD",
-  },
+  applicationName: site.name,
+  keywords: [...site.keywords],
+  authors: [{ name: site.name, url: site.url }],
+  creator: site.name,
+  publisher: site.name,
+  category: "business",
+  formatDetection: { telephone: false, email: false, address: false },
+  openGraph: baseOpenGraph,
+  twitter: { card: "summary_large_image", title: site.name, description: site.seoDescription },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
+  // Google Search Console → "HTML tag" method: put the content value in GOOGLE_SITE_VERIFICATION
+  verification: process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : undefined,
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0b4f7c",
+  themeColor: "#0b6fb3",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="bn" data-scroll-behavior="smooth" className={`${montserrat.variable} ${hind.variable} h-full antialiased`}>
+    <html lang="bn" data-scroll-behavior="smooth" className={`${anek.variable} ${hind.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         {children}
         <Toaster position="top-center" richColors theme="light" />

@@ -11,7 +11,11 @@ export type ActivitySection =
   | "products"
   | "categories"
   | "settings"
+  | "pages"
+  | "ads"
   | "integrations"
+  | "reviews"
+  | "sms"
   | "team";
 
 // id null = done by the system (e.g. the Steadfast webhook)
@@ -102,6 +106,8 @@ export const FIELD_LABELS: Record<string, string> = {
   variants: "অপশন",
   deliveryFeeInsideDhaka: "ঢাকার ভেতরে ডেলিভারি চার্জ",
   deliveryFeeOutsideDhaka: "ঢাকার বাইরে ডেলিভারি চার্জ",
+  deliveryTimeInside: "ডেলিভারি সময় (ঢাকা)",
+  deliveryTimeOutside: "ডেলিভারি সময় (বাইরে)",
   metaPixelId: "Meta Pixel ID",
   gtmId: "GTM ID",
   announcement: "নোটিশ",

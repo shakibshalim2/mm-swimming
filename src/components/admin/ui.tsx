@@ -60,8 +60,8 @@ export function PageHeader({ title, description, actions }: { title: string; des
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-extrabold text-ocean-deep">{title}</h1>
-        {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
+        <h1 className="font-display text-2xl font-bold text-ocean-deep lg:text-3xl">{title}</h1>
+        {description && <p className="mt-0.5 font-bangla text-sm text-muted-foreground lg:text-base">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
@@ -69,13 +69,13 @@ export function PageHeader({ title, description, actions }: { title: string; des
 }
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn("rounded-lg border bg-card shadow-xs", className)}>{children}</div>;
+  return <div className={cn("rounded-2xl border border-border/70 bg-card shadow-[0_1px_2px_rgb(10_53_84/0.04),0_8px_24px_-16px_rgb(10_53_84/0.18)]", className)}>{children}</div>;
 }
 
 export const inputClass =
   "h-10 w-full rounded-md border border-input bg-white px-3 text-base outline-none sm:h-9 sm:text-sm transition focus:border-ring focus:ring-3 focus:ring-ring/20 disabled:bg-muted";
 
-export const labelClass = "mb-1 block text-xs font-semibold text-muted-foreground uppercase tracking-wide";
+export const labelClass = "mb-1 block text-sm font-semibold text-foreground/75";
 
 export const ORDER_SOURCES = ["WEBSITE", "PHONE", "WHATSAPP", "FACEBOOK", "OTHER"] as const;
 export type OrderSourceValue = (typeof ORDER_SOURCES)[number];

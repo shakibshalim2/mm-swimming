@@ -37,6 +37,8 @@ model Product {
   price            Int
   // Discounted price (null = no discount)
   salePrice        Int?
+  // What the shop paid for one piece (Profit & Loss). null = not entered yet
+  costPrice        Int?
   stock            Int              @default(0)
   inStock          Boolean          @default(true)
   isFeatured       Boolean          @default(false)
@@ -48,7 +50,10 @@ model Product {
   category         Category?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   images           ProductImage[]
   variants         ProductVariant[]
+  // Product video: a YouTube link or an uploaded file (/uploads/videos/…)
+  videoUrl         String?
   orderItems       OrderItem[]
+  reviews          ProductReview[]
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
@@ -77,6 +82,7 @@ model ProductVariant {
   sku        String?
   price      Int
   salePrice  Int?
+  costPrice  Int?
   stock      Int         @default(0)
   inStock    Boolean     @default(true)
   imageUrl   String?
@@ -124,6 +130,11 @@ model Order {
   deliveryFee   Int
   total         Int
   paymentMethod String      @default("COD")
+  // bKash Send Money: the number the customer paid from and the transaction id they typed
+  bkashSender   String?
+  bkashTrxId    String?
+  // Coupon used at checkout (discount amount is in `discount`)
+  couponCode    String?
   status        OrderStatus @default(PENDING)
   source        OrderSource @default(WEBSITE)
   adminNote     String?
@@ -142,6 +153,9 @@ model Order {
   courierMessage   String?
   courierUpdatedAt DateTime?
   sentToCourierAt  DateTime?
+  // SMS already sent for this order (set once, so a webhook retry never sends twice)
+  placedSmsAt      DateTime?
+  deliveredSmsAt   DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -164,8 +178,11 @@ model OrderItem {
   variantName String?
   imageUrl    String?
   unitPrice   Int
+  // Cost price copied at order time (null = unknown, the product's current cost is used)
+  unitCost    Int?
   quantity    Int
   lineTotal   Int
+  review      ProductReview?
 
   @@index([orderId])
   @@index([productId])
@@ -217,7 +234,44 @@ model SiteSetting {
   deepseekApiKeyEnc        String?
   aiModel                  String?
   aiEnabled                Boolean  @default(true)
+  // Social media icons: [{ platform, url, enabled }] (Admin → Settings)
+  socialLinks              Json?
+  // Home page "kinds of work" photos: [{ slot, image, title, text }] (Admin → Pages & Photos)
+  homeGallery              Json?
+  // Meta Ads report (Admin → Meta Ads): token is encrypted; account id is digits only (shown as act_…)
+  metaAdsTokenEnc          String?
+  metaAdAccountId          String?
+  // Taka per US dollar, to show ad spend in ৳ when the ad account bills in USD
+  usdToBdt                 Float?
+  // Profit & Loss: courier COD fee and payment gateway fee, in percent of the collected amount
+  codFeePercent            Float    @default(1)
+  // Checkout: personal bKash "Send Money" option next to cash on delivery
+  bkashEnabled             Boolean  @default(false)
+  bkashNumber              String?
+  gatewayFeePercent        Float    @default(0)
+  // SMS (BulkSMSBD), Admin → SMS. Templates use {name} {order} {total} {link} {code}; empty = built-in default.
+  smsApiKeyEnc             String?
+  smsSenderId              String?
+  smsEnabled               Boolean  @default(false)
+  smsOrderEnabled          Boolean  @default(true)
+  smsOrderTemplate         String?
+  smsDeliveredEnabled      Boolean  @default(true)
+  smsDeliveredTemplate     String?
+  smsOtpTemplate           String?
+  // Shown on product cards and pages, e.g. "১–২ দিন" (empty = built-in default)
+  deliveryTimeInside       String?
+  deliveryTimeOutside      String?
   updatedAt                DateTime @updatedAt
+}
+
+// Policy / info pages (Privacy, Shipping, Return, Terms) edited in Admin → Pages.
+// A missing row means the built-in default text (src/config/default-pages.ts) is shown.
+model Page {
+  slug      String   @id
+  title     String
+  content   String
+  enabled   Boolean  @default(true)
+  updatedAt DateTime @updatedAt
 }
 
 model AdminUser {
@@ -287,4 +341,144 @@ model ActivityLog {
   @@index([createdAt])
   @@index([adminId, createdAt])
   @@index([section, createdAt])
+}
+
+// Daily advertising cost in taka (Admin → Ad Spends). Rows from Meta are synced per day (metaDay);
+// manual rows have no metaDay.
+model AdSpend {
+  id        Int      @id @default(autoincrement())
+  day       String   // yyyy-mm-dd (Bangladesh date)
+  amount    Float    // taka
+  note      String?
+  metaDay   String?  @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([day])
+}
+
+// AI-written business reports (Admin → AI Report), kept so they aren't regenerated on every visit
+model AiReport {
+  id        Int      @id @default(autoincrement())
+  day       String   // yyyy-mm-dd the report is about
+  kind      String   // "daily" | "brain"
+  content   String
+  createdAt DateTime @default(now())
+
+  @@unique([day, kind])
+}
+
+// Discount codes customers type at checkout (Admin → Coupons)
+model Coupon {
+  id          Int       @id @default(autoincrement())
+  code        String    @unique // stored in UPPER CASE
+  // "PERCENT" (value = %) or "FIXED" (value = taka)
+  type        String    @default("PERCENT")
+  value       Int
+  minOrder    Int       @default(0) // products subtotal needed, taka
+  maxDiscount Int? // cap for percent coupons, taka
+  usageLimit  Int? // total uses allowed (null = unlimited)
+  usedCount   Int       @default(0)
+  startsAt    DateTime?
+  endsAt      DateTime?
+  isActive    Boolean   @default(true)
+  note        String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// Customer reviews shown on the home page (Admin → Testimonials)
+model Testimonial {
+  id        Int      @id @default(autoincrement())
+  name      String
+  place     String? // e.g. "Gulshan, Dhaka" or "Sea Pearl Resort"
+  text      String
+  rating    Int      @default(5)
+  photo     String? // /uploads/... (optional)
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Frequently asked questions (Admin → FAQ). "group" matches src/config/faqs.ts group ids.
+model Faq {
+  id        Int      @id @default(autoincrement())
+  group     String
+  question  String
+  answer    String
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([group, sortOrder])
+}
+
+// Shop customer account: made automatically from the phone number of an order; login is by SMS OTP.
+model Customer {
+  id             Int             @id @default(autoincrement())
+  phone          String          @unique
+  name           String
+  // Bumped on "log out everywhere"; old sessions stop working
+  sessionVersion Int             @default(0)
+  lastLoginAt    DateTime?
+  reviews        ProductReview[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+}
+
+// One-time login codes. Only a hash is stored; a code works once, for 5 minutes, with 5 tries.
+model LoginOtp {
+  id        Int       @id @default(autoincrement())
+  phone     String
+  codeHash  String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([phone, createdAt])
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  HIDDEN
+}
+
+// Product review by a customer who received it: one per order line. Shown after admin approval.
+model ProductReview {
+  id          Int          @id @default(autoincrement())
+  productId   Int
+  product     Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  customerId  Int
+  customer    Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  orderItemId Int          @unique
+  orderItem   OrderItem    @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  rating      Int
+  text        String
+  status      ReviewStatus @default(PENDING)
+  // Shop's public reply, shown under the review
+  reply       String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([productId, status])
+  @@index([status, createdAt])
+}
+
+// Every SMS the site tried to send (Admin → SMS shows the latest)
+model SmsLog {
+  id        Int      @id @default(autoincrement())
+  phone     String
+  // order | delivered | otp | test
+  kind      String
+  message   String
+  ok        Boolean
+  error     String?
+  orderId   Int?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }

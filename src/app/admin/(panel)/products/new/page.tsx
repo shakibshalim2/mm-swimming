@@ -33,6 +33,8 @@ export default async function NewProductPage() {
           description: "",
           price: 0,
           salePrice: null,
+          costPrice: null,
+          videoUrl: "",
           stock: 0,
           inStock: true,
           isActive: true,

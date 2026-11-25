@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
-import { PasswordForm, SettingsForm } from "@/components/admin/settings-forms";
+import { CheckoutPaymentForm, PasswordForm, SettingsForm } from "@/components/admin/settings-forms";
+import { SocialLinksForm } from "@/components/admin/social-links-form";
 import { PageHeader } from "@/components/admin/ui";
+import { parseSocialLinks } from "@/config/social";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { hasPermission } from "@/lib/permissions";
@@ -31,6 +33,8 @@ export default async function SettingsPage() {
           initial={{
             deliveryFeeInsideDhaka: s?.deliveryFeeInsideDhaka ?? 80,
             deliveryFeeOutsideDhaka: s?.deliveryFeeOutsideDhaka ?? 150,
+            deliveryTimeInside: s?.deliveryTimeInside ?? "",
+            deliveryTimeOutside: s?.deliveryTimeOutside ?? "",
             metaPixelId: s?.metaPixelId ?? "",
             gtmId: s?.gtmId ?? "",
             announcement: s?.announcement ?? "",
@@ -40,6 +44,8 @@ export default async function SettingsPage() {
           }}
         />
         <div className="space-y-6">
+          <CheckoutPaymentForm initial={{ bkashEnabled: s?.bkashEnabled ?? false, bkashNumber: s?.bkashNumber ?? "" }} />
+          <SocialLinksForm initial={parseSocialLinks(s?.socialLinks, s?.facebookUrl)} />
           <PasswordForm />
         </div>
       </div>

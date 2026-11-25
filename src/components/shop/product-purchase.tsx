@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Minus, Plus, ShoppingCart, Zap } from "lucide-react";
+import { CircleCheck, CircleX, Minus, Plus, ShoppingCart, Truck, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { whatsappLink } from "@/config/site";
@@ -12,8 +12,11 @@ import { discountPercent, effectivePrice, formatPrice } from "@/lib/format";
 import { track } from "@/lib/tracking";
 import { cn } from "@/lib/utils";
 import { WhatsAppIcon } from "./icons";
+import type { DeliveryTime } from "./product-card";
+import { WishlistButton } from "./wishlist-button";
 
-export function ProductPurchase({ product }: { product: ProductDetail }) {
+/** The order box: price, stock, delivery time, options, quantity and the buy buttons. */
+export function ProductPurchase({ product, delivery }: { product: ProductDetail; delivery: DeliveryTime }) {
   const router = useRouter();
   const add = useCart((s) => s.add);
   const setOpen = useCart((s) => s.setOpen);
@@ -56,23 +59,38 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
   }\nQuantity: ${qty}\nPrice: ${formatPrice(unitPrice * qty)}`;
 
   return (
-    <div className="mt-5 space-y-5">
-      <div className="flex flex-wrap items-end gap-3 border-y py-4">
-        <span className="text-3xl font-extrabold text-ocean-deep">{formatPrice(unitPrice)}</span>
-        {off > 0 && (
-          <>
-            <span className="pb-1 text-lg text-muted-foreground line-through">{formatPrice(priced.price)}</span>
-            <span className="mb-1 rounded-sm bg-sale px-2 py-0.5 text-sm font-bold text-white">-{off}%</span>
-          </>
-        )}
-        <span
-          className={cn(
-            "mb-1 ml-auto rounded-sm px-2 py-0.5 text-xs font-semibold",
-            available ? "bg-whatsapp/10 text-whatsapp" : "bg-destructive/10 text-destructive",
+    <div className="space-y-5 rounded-3xl bg-white p-5 shadow-[0_0_0_1px_var(--border),0_24px_50px_-34px_rgba(8,60,110,0.45)] md:p-6">
+      <div className="flex items-start justify-between gap-3">
+        <p className="font-semibold text-ocean-deep">অর্ডার করুন</p>
+        <WishlistButton
+          size="sm"
+          item={{ id: product.id, slug: product.slug, name: product.name.split("|")[0].trim(), image: product.images[0] ?? null, price: product.price, salePrice: product.salePrice }}
+        />
+      </div>
+      <div>
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="font-display text-3xl font-extrabold text-ocean-deep">{formatPrice(unitPrice)}</span>
+          {off > 0 && (
+            <>
+              <span className="text-lg text-muted-foreground line-through">{formatPrice(priced.price)}</span>
+              <span className="rounded-full bg-sale px-2 py-0.5 text-sm font-bold text-white">-{off}%</span>
+            </>
           )}
-        >
-          {available ? "In stock" : "Out of stock"}
-        </span>
+        </div>
+        {off > 0 && <p className="mt-1 text-sm font-semibold text-sale">সাশ্রয় {formatPrice(priced.price - unitPrice)}</p>}
+        <p className="mt-1 font-bangla text-xs text-muted-foreground">ডেলিভারি চার্জ চেকআউটে জেলা বেছে নিলে যোগ হবে।</p>
+      </div>
+      <div className="space-y-2 border-t pt-4 text-sm">
+        <p className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold", available ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-600")}>
+          {available ? <CircleCheck className="size-4" /> : <CircleX className="size-4" />}
+          {available ? "স্টকে আছে" : "স্টক নেই"}
+        </p>
+        <p className="flex items-start gap-2 font-bangla text-muted-foreground">
+          <Truck className="mt-0.5 size-4 shrink-0 text-ocean" />
+          <span>
+            ডেলিভারি সময়: ঢাকায় <strong className="text-foreground">{delivery.inside}</strong>, ঢাকার বাইরে <strong className="text-foreground">{delivery.outside}</strong>
+          </span>
+        </p>
       </div>
 
       {product.variants.length > 0 && (

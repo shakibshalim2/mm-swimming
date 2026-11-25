@@ -7,6 +7,7 @@ import { changes, fieldList, listNames, logActivity } from "@/lib/activity";
 import { NO_ACCESS_MESSAGE, requirePermission } from "@/lib/auth";
 import { TAGS } from "@/lib/catalog";
 import { prisma } from "@/lib/db";
+import { isUploadedVideo, youtubeId } from "@/lib/video";
 import { slugify } from "@/lib/slug";
 import type { ActionResult } from "./orders";
 
@@ -37,6 +38,7 @@ const productSchema = z
     description: z.string().max(20000, "বিবরণ অনেক বড়"),
     price,
     salePrice: price.nullable(),
+    costPrice: count.nullable(),
     stock: count,
     inStock: z.boolean(),
     isActive: z.boolean(),
@@ -44,6 +46,12 @@ const productSchema = z
     categoryId: z.number().int().positive().nullable(),
     sortOrder: count,
     images: z.array(imageUrl).max(15, "সর্বোচ্চ ১৫টি ছবি"),
+    videoUrl: z
+      .string()
+      .trim()
+      .max(300)
+      .default("")
+      .refine((v) => v === "" || youtubeId(v) !== null || isUploadedVideo(v), "ভিডিওর লিংক সঠিক নয় (YouTube লিংক দিন বা ভিডিও আপলোড করুন)"),
     variants: z
       .array(
         z.object({
@@ -52,6 +60,7 @@ const productSchema = z
           sku: z.string().trim().max(60, "অপশনের code অনেক বড়"),
           price,
           salePrice: price.nullable(),
+          costPrice: count.nullable(),
           stock: count,
           inStock: z.boolean(),
           imageUrl: imageUrl.nullable(),
@@ -107,12 +116,14 @@ export async function saveProduct(input: unknown): Promise<ActionResult & { id?:
     description: d.description,
     price: d.price,
     salePrice: d.salePrice,
+    costPrice: d.costPrice,
     stock: d.stock,
     inStock: d.inStock,
     isActive: d.isActive,
     isFeatured: d.isFeatured,
     categoryId: d.categoryId,
     sortOrder: d.sortOrder,
+    videoUrl: d.videoUrl || null,
   };
 
   const before = d.id
@@ -140,6 +151,7 @@ export async function saveProduct(input: unknown): Promise<ActionResult & { id?:
           sku: v.sku || null,
           price: v.price,
           salePrice: v.salePrice,
+          costPrice: v.costPrice,
           stock: v.stock,
           inStock: v.inStock,
           imageUrl: v.imageUrl,

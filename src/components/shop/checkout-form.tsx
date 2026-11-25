@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Banknote, Loader2, ShoppingBag } from "lucide-react";
+import { Loader2, MapPin, ShoppingBag, Truck } from "lucide-react";
 import { placeOrder } from "@/app/(shop)/checkout/actions";
 import { Button } from "@/components/ui/button";
 import { cartSubtotal, useCart } from "@/lib/cart-store";
@@ -14,6 +14,9 @@ import { formatPrice } from "@/lib/format";
 import { checkoutFormSchema, type CheckoutFormInput, type CheckoutFormValues } from "@/lib/validation";
 import { cn } from "@/lib/utils";
 import { useHydrated } from "./cart-button";
+import { CheckoutCoupon, type AppliedCoupon } from "./checkout-coupon";
+import { CheckoutPayment, type PaymentChoice } from "./checkout-payment";
+import { CheckoutSuggestions } from "./checkout-suggestions";
 import { useCartSync } from "./use-cart-sync";
 
 type Option = { id: number; name: string };
@@ -44,9 +47,14 @@ export function useLocationOptions(param: "city" | "zone", value: string) {
 export function CheckoutForm({
   cities,
   fees,
+  bkashNumber,
+  deliveryTime,
 }: {
   cities: (Option & { insideDhaka: boolean })[];
   fees: { inside: number; outside: number };
+  deliveryTime: { inside: string; outside: string };
+  /** Personal bKash number when bKash payment is switched on (Admin → Settings) */
+  bkashNumber: string | null;
 }) {
   const router = useRouter();
   const hydrated = useHydrated();
@@ -55,6 +63,8 @@ export function CheckoutForm({
   const [pending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
   const syncCartNow = useCartSync(hydrated);
+  const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
+  const [payment, setPayment] = useState<PaymentChoice>({ method: "COD", sender: "", trxId: "" });
 
   const {
     register,
@@ -86,7 +96,9 @@ export function CheckoutForm({
   const list = hydrated ? items : [];
   const subtotal = cartSubtotal(list);
   const deliveryFee = city ? (city.insideDhaka ? fees.inside : fees.outside) : null;
-  const total = subtotal + (deliveryFee ?? 0);
+  // Shown only while the cart is the same as when the code was applied; the server decides the real discount
+  const discount = coupon && coupon.forSubtotal === subtotal ? coupon.discount : 0;
+  const total = subtotal - discount + (deliveryFee ?? 0);
 
   // Show Dhaka first, the rest alphabetically
   const sortedCities = useMemo(
@@ -96,10 +108,18 @@ export function CheckoutForm({
 
   const onSubmit = (values: CheckoutFormValues) => {
     setServerError(null);
+    if (payment.method === "BKASH" && (!payment.sender.trim() || !payment.trxId.trim())) {
+      setServerError("bKash-এ যে নম্বর থেকে টাকা পাঠিয়েছেন সেটি এবং TrxID লিখুন");
+      return;
+    }
     startTransition(async () => {
       const result = await placeOrder({
         ...values,
         items: list.map((i) => ({ productId: i.productId, variantId: i.variantId, quantity: i.quantity })),
+        couponCode: coupon?.code ?? "",
+        paymentMethod: payment.method,
+        bkashSender: payment.method === "BKASH" ? payment.sender : "",
+        bkashTrxId: payment.method === "BKASH" ? payment.trxId : "",
       });
       if (!result.ok) {
         setServerError(result.error);
@@ -208,6 +228,30 @@ export function CheckoutForm({
                 ))}
               </select>
             </Field>
+            {/* Delivery charge follows the district; shown here as soon as it is picked */}
+            <div
+              className={cn(
+                "flex items-start gap-3 rounded-2xl p-3 text-sm ring-1 transition-colors sm:col-span-3",
+                city ? "bg-emerald-50 ring-emerald-200" : "bg-sky-50 ring-sky-100",
+              )}
+              aria-live="polite"
+            >
+              {city ? <Truck className="mt-0.5 size-5 shrink-0 text-emerald-700" /> : <MapPin className="mt-0.5 size-5 shrink-0 text-ocean" />}
+              {city ? (
+                <p className="font-bangla">
+                  <span className="font-semibold text-emerald-800">
+                    ডেলিভারি চার্জ {formatPrice(deliveryFee ?? 0)}
+                  </span>{" "}
+                  <span className="text-foreground/75">
+                    ({city.insideDhaka ? "ঢাকার ভিতরে" : "ঢাকার বাইরে"}) · সাধারণত {city.insideDhaka ? deliveryTime.inside : deliveryTime.outside}-এ পৌঁছে যায়
+                  </span>
+                </p>
+              ) : (
+                <p className="font-bangla text-foreground/75">
+                  জেলা বেছে নিলে ডেলিভারি চার্জ নিজে থেকে বসে যাবে — ঢাকার ভিতরে {formatPrice(fees.inside)}, বাইরে {formatPrice(fees.outside)}।
+                </p>
+              )}
+            </div>
             <Field label="পূর্ণ ঠিকানা *" error={errors.address?.message} htmlFor="address" className="sm:col-span-3">
               <textarea
                 id="address"
@@ -233,15 +277,10 @@ export function CheckoutForm({
 
         <fieldset className="rounded-md border bg-card p-5 md:p-6">
           <legend className="px-1 text-lg font-bold text-ocean-deep">পেমেন্ট</legend>
-          <label className="flex items-center gap-3 rounded-md border-2 border-ocean bg-secondary/50 p-4">
-            <input type="radio" checked readOnly className="size-4 accent-[var(--ocean)]" />
-            <Banknote className="size-6 text-ocean" />
-            <span>
-              <span className="block font-bold">Cash on Delivery</span>
-              <span className="block font-bangla text-sm text-muted-foreground">পণ্য হাতে পেয়ে টাকা পরিশোধ করুন</span>
-            </span>
-          </label>
+          <CheckoutPayment value={payment} onChange={setPayment} bkashNumber={bkashNumber} total={total} />
         </fieldset>
+
+        <CheckoutSuggestions />
       </div>
 
       <aside className="lg:sticky lg:top-36 lg:self-start">
@@ -269,6 +308,12 @@ export function CheckoutForm({
               <dt>Subtotal</dt>
               <dd className="font-semibold">{formatPrice(subtotal)}</dd>
             </div>
+            {discount > 0 && (
+              <div className="flex justify-between text-emerald-700">
+                <dt>কুপন ছাড় ({coupon?.code})</dt>
+                <dd className="font-semibold">−{formatPrice(discount)}</dd>
+              </div>
+            )}
             <div className="flex justify-between">
               <dt>Delivery charge</dt>
               <dd className="font-semibold">
@@ -280,6 +325,14 @@ export function CheckoutForm({
               <dd className="font-extrabold text-ocean-deep">{formatPrice(total)}</dd>
             </div>
           </dl>
+          <div className="border-t px-4 py-3">
+            <CheckoutCoupon
+              items={list.map((i) => ({ productId: i.productId, variantId: i.variantId, quantity: i.quantity }))}
+              subtotal={subtotal}
+              applied={coupon}
+              onChange={setCoupon}
+            />
+          </div>
           <div className="space-y-3 border-t p-4">
             {serverError && (
               <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm font-semibold text-destructive">

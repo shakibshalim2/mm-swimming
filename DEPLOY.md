@@ -91,6 +91,20 @@ prices and delivery fees, so nothing else needs to be set up. Visitors are limit
 minute and 150 a day per IP, and only pages on this site can call `/api/chat`.
 Nginx streams the replies (the route sends `X-Accel-Buffering: no`).
 
+## 7. Google search (SEO) and logo
+
+Already built in: favicon/logo (`src/app/icon.svg`, `favicon.ico`, `apple-icon.png`, `public/logo.png`), share image (`public/og-image.jpg`), `sitemap.xml`, `robots.txt`, page titles/descriptions, and Google structured data (business + logo + phone on the home page, product price/stock + breadcrumbs on product pages).
+
+When the real domain is ready:
+
+1. Set `NEXT_PUBLIC_SITE_URL=https://yourdomain.com` in `.env` (no trailing slash) and rebuild. Until then the Render URL is used.
+2. Open [Google Search Console](https://search.google.com/search-console) → add the domain → choose **HTML tag**, copy only the `content="..."` value into `GOOGLE_SITE_VERIFICATION` in `.env`, rebuild, then press **Verify**.
+3. In Search Console → **Sitemaps**, submit `https://yourdomain.com/sitemap.xml`.
+4. Check a product page with the [Rich Results Test](https://search.google.com/test/rich-results).
+
+Google shows the favicon next to the result within a few days to weeks of crawling; nothing else is needed.
+Keep the Render demo out of Google once the real site is live: set `DEMO_NOINDEX=1` on Render.
+
 ## Updating the site
 
 ```bash

@@ -1,0 +1,167 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { CircleAlert, Eye } from "lucide-react";
+import { refreshSteadfastPayments } from "@/app/admin/actions/steadfast-payments";
+import { RefreshButton } from "@/components/admin/refresh-button";
+import { Card, PageHeader } from "@/components/admin/ui";
+import { requirePermissionPage } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+import { steadfastReady } from "@/lib/integrations";
+import { dhakaDateInput } from "@/lib/overview/range";
+import { getPayouts, type Payout } from "@/lib/steadfast-payments";
+import { cn } from "@/lib/utils";
+
+export const metadata: Metadata = { title: "Steadfast Payments" };
+
+const PER_PAGE = 10;
+const tk = (n: number) => `৳ ${Math.round(n).toLocaleString("en-IN")}`;
+const when = (d: string | null) => {
+  if (!d) return "—";
+  const t = new Date(d);
+  return Number.isNaN(t.getTime()) ? d : new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Dhaka" }).format(t);
+};
+const ago = (iso: string) => {
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  return m < 1 ? "এইমাত্র" : m < 60 ? `${m} মিনিট আগে` : m < 1440 ? `${Math.round(m / 60)} ঘণ্টা আগে` : `${Math.round(m / 1440)} দিন আগে`;
+};
+
+/** Money Steadfast has paid out, what it kept, and what it still holds. */
+export default async function SteadfastPaymentsPage(props: { searchParams: Promise<{ page?: string }> }) {
+  await requirePermissionPage("profit");
+  const ready = await steadfastReady();
+  const header = <PageHeader title="Steadfast Payments" description="Steadfast থেকে কত টাকা এসেছে, কত কেটেছে আর কত এখনো পাওনা।" actions={ready ? <RefreshButton action={refreshSteadfastPayments} label="এখনই Steadfast থেকে আনুন" /> : undefined} />;
+
+  if (!ready) {
+    return (
+      <>
+        {header}
+        <Card className="p-6 font-bangla">
+          Steadfast-এর API key বসানো নেই।{" "}
+          <Link href="/admin/integrations" className="font-semibold text-ocean underline">
+            Integrations-এ Steadfast key দিন
+          </Link>
+          , তারপর এখানে পেমেন্টের হিসাব নিজে থেকে চলে আসবে।
+        </Card>
+      </>
+    );
+  }
+
+  let data: Awaited<ReturnType<typeof getPayouts>> | null = null;
+  let error: string | null = null;
+  try {
+    data = await getPayouts();
+  } catch (e) {
+    error = e instanceof Error ? e.message : "Steadfast থেকে পেমেন্ট আনা যায়নি";
+  }
+
+  const monthKey = dhakaDateInput(new Date()).slice(0, 7);
+  const thisMonth = (data?.payouts ?? []).filter((p) => p.date && dhakaDateInput(new Date(p.date)).slice(0, 7) === monthKey);
+  const lastPaid = data?.payouts.find((p) => p.date)?.date;
+  const deliveredSince = await prisma.order.count({
+    where: { status: "DELIVERED", consignmentId: { not: null }, ...(lastPaid ? { updatedAt: { gt: new Date(lastPaid) } } : {}) },
+  });
+
+  const page = Math.max(1, Number.parseInt((await props.searchParams).page ?? "1", 10) || 1);
+  const list = data?.payouts ?? [];
+  const pageCount = Math.max(1, Math.ceil(list.length / PER_PAGE));
+  const rows = list.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+  const cols = "lg:grid-cols-[1.1fr_1.4fr_0.8fr_1fr_0.9fr_1fr_0.7fr_0.7fr_auto]";
+
+  return (
+    <div className="space-y-5">
+      {header}
+      {error && (
+        <p className="flex items-start gap-2 rounded-2xl bg-rose-50 p-4 font-bangla text-rose-800 ring-1 ring-rose-200">
+          <CircleAlert className="mt-0.5 size-5 shrink-0" /> {error}
+        </p>
+      )}
+      {data && (
+        <>
+          <ul className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
+            <Stat label="এই মাসে হাতে এসেছে" value={tk(thisMonth.reduce((s, p) => s + p.total, 0))} sub={`${thisMonth.length} টি পেমেন্ট`} tone="text-emerald-700" />
+            <Stat label="এই মাসে Steadfast কেটেছে" value={tk(thisMonth.reduce((s, p) => s + p.charges, 0))} sub="চার্জ ও ফি" tone="text-rose-700" />
+            <Stat label="Steadfast-এ জমা (এখনো পাননি)" value={data.balance === null ? "—" : tk(data.balance)} sub={`শেষ পেমেন্টের পরে ${deliveredSince} টি ডেলিভারি`} tone="text-amber-700" />
+            <Stat label="শেষ আপডেট" value={ago(data.fetchedAt)} sub="প্রতি ঘণ্টায় নিজে থেকে নতুন হয়" />
+          </ul>
+
+          <Card className="overflow-hidden">
+            <div className={cn("hidden gap-3 border-b bg-muted/40 px-5 py-2.5 text-right text-xs font-semibold text-muted-foreground lg:grid", cols)}>
+              <span className="text-left">Payment ID</span>
+              <span className="text-left">তারিখ</span>
+              <span>Parcel</span>
+              <span>Amount</span>
+              <span>চার্জ</span>
+              <span>মোট</span>
+              <span className="text-left">মাধ্যম</span>
+              <span className="text-left">Status</span>
+              <span />
+            </div>
+            {rows.length === 0 ? (
+              <p className="p-8 text-center font-bangla text-muted-foreground">Steadfast থেকে এখনো কোনো পেমেন্ট আসেনি।</p>
+            ) : (
+              <ul className="divide-y">
+                {rows.map((p) => (
+                  <PayoutRow key={p.id} p={p} cols={cols} />
+                ))}
+              </ul>
+            )}
+            {pageCount > 1 && (
+              <nav className="flex items-center justify-between border-t px-4 py-3 text-sm md:px-5" aria-label="Pagination">
+                <span className="text-muted-foreground">
+                  {list.length} টির মধ্যে {(page - 1) * PER_PAGE + 1}–{Math.min(page * PER_PAGE, list.length)}
+                </span>
+                <div className="flex gap-1">
+                  {Array.from({ length: pageCount }, (_, i) => i + 1).map((n) => (
+                    <Link key={n} href={`/admin/steadfast-payments?page=${n}`} className={cn("grid size-9 place-items-center rounded-lg font-semibold", n === page ? "bg-ocean text-white" : "ring-1 ring-border hover:ring-ocean")}>
+                      {n}
+                    </Link>
+                  ))}
+                </div>
+              </nav>
+            )}
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value, sub, tone }: { label: string; value: string; sub: string; tone?: string }) {
+  return (
+    <li className="rounded-2xl bg-white p-4 ring-1 ring-border/70 md:p-5">
+      <p className="text-sm font-semibold text-muted-foreground">{label}</p>
+      <p className="font-display mt-1 text-2xl font-bold text-ocean-deep md:text-3xl">{value}</p>
+      <p className={cn("mt-0.5 font-bangla text-xs font-semibold md:text-sm", tone ?? "text-muted-foreground")}>{sub}</p>
+    </li>
+  );
+}
+
+function PayoutRow({ p, cols }: { p: Payout; cols: string }) {
+  const paid = /paid/i.test(p.status);
+  return (
+    <li className={cn("grid grid-cols-2 gap-x-3 gap-y-1 px-4 py-3 text-sm lg:items-center lg:px-5 lg:text-right", cols)}>
+      <span className="font-bold text-ocean-deep lg:text-left">{p.id}</span>
+      <span className="text-right text-muted-foreground lg:text-left">{when(p.date)}</span>
+      <Cell l="Parcel" v={p.paidBills ? String(p.paidBills) : "—"} />
+      <Cell l="Amount" v={tk(p.amount)} />
+      <Cell l="চার্জ" v={tk(p.charges)} />
+      <Cell l="মোট" v={tk(p.total)} bold />
+      <span className="lg:text-left">{p.method}</span>
+      <span className="text-right lg:text-left">
+        <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", paid ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700")}>{p.status}</span>
+      </span>
+      <Link href={`/admin/steadfast-payments/${encodeURIComponent(p.id)}`} className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-lg bg-muted px-3 py-1.5 font-semibold hover:bg-shallow lg:col-span-1">
+        <Eye className="size-4" /> View
+      </Link>
+    </li>
+  );
+}
+
+function Cell({ l, v, bold }: { l: string; v: string; bold?: boolean }) {
+  return (
+    <span className="flex justify-between gap-2 lg:block">
+      <span className="text-xs text-muted-foreground lg:hidden">{l}</span>
+      <span className={cn(bold && "font-bold")}>{v}</span>
+    </span>
+  );
+}

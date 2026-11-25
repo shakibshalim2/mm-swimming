@@ -9,6 +9,7 @@ import { bulkProducts, saveProduct } from "@/app/admin/actions/products";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ConfirmButton } from "./confirm-button";
+import { ProductVideoField } from "./product-video-field";
 import { showResult } from "./orders-table";
 import { Card, inputClass, labelClass } from "./ui";
 
@@ -21,6 +22,7 @@ export type ProductFormValue = {
   description: string;
   price: number;
   salePrice: number | null;
+  costPrice: number | null;
   stock: number;
   inStock: boolean;
   isActive: boolean;
@@ -28,12 +30,15 @@ export type ProductFormValue = {
   categoryId: number | null;
   sortOrder: number;
   images: string[];
+  /** YouTube link or /uploads/videos/… ('' = none) */
+  videoUrl: string;
   variants: {
     id: number | null;
     name: string;
     sku: string;
     price: number;
     salePrice: number | null;
+    costPrice: number | null;
     stock: number;
     inStock: boolean;
     imageUrl: string | null;
@@ -64,6 +69,7 @@ export function ProductForm({
   const router = useRouter();
   const [p, setP] = useState(initial);
   const [uploading, setUploading] = useState(0);
+  const [videoBusy, setVideoBusy] = useState(false);
   const [pending, startTransition] = useTransition();
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -181,6 +187,8 @@ export function ProductForm({
           <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" multiple hidden onChange={(e) => onFiles(e.target.files)} />
         </Card>
 
+        <ProductVideoField value={p.videoUrl} onChange={(v) => set("videoUrl", v)} onBusy={setVideoBusy} />
+
         <Card className="p-4 md:p-5">
           <div className="mb-3 flex items-center justify-between">
             <div>
@@ -194,7 +202,7 @@ export function ProductForm({
               onClick={() =>
                 set("variants", [
                   ...p.variants,
-                  { id: null, name: "", sku: "", price: p.price, salePrice: p.salePrice, stock: 0, inStock: true, imageUrl: null },
+                  { id: null, name: "", sku: "", price: p.price, salePrice: p.salePrice, costPrice: p.costPrice, stock: 0, inStock: true, imageUrl: null },
                 ])
               }
             >
@@ -204,7 +212,7 @@ export function ProductForm({
           {p.variants.length > 0 && (
             <div className="space-y-3">
               {p.variants.map((v, i) => (
-                <div key={v.id ?? `new-${i}`} className="grid grid-cols-2 gap-2 rounded-md border bg-muted/30 p-3 sm:grid-cols-[2fr_1fr_1fr_1fr_auto_auto] sm:items-end">
+                <div key={v.id ?? `new-${i}`} className="grid grid-cols-2 gap-2 rounded-md border bg-muted/30 p-3 sm:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto_auto] sm:items-end">
                   <div className="col-span-2 sm:col-span-1">
                     <label className={labelClass}>Option name</label>
                     <input maxLength={100} className={inputClass} value={v.name} placeholder="e.g. 5 meter" onChange={(e) => setVariant(i, { name: e.target.value })} />
@@ -216,6 +224,10 @@ export function ProductForm({
                   <div>
                     <label className={labelClass}>Sale price</label>
                     <input type="number" min={1} className={inputClass} value={v.salePrice ?? ""} onChange={(e) => setVariant(i, { salePrice: optionalNum(e.target.value) })} />
+                  </div>
+                  <div>
+                    <label className={labelClass}>কেনা দাম</label>
+                    <input type="number" min={0} className={inputClass} value={v.costPrice ?? ""} placeholder="Cost" onChange={(e) => setVariant(i, { costPrice: optionalNum(e.target.value) })} />
                   </div>
                   <div>
                     <label className={labelClass}>Stock</label>
@@ -245,6 +257,11 @@ export function ProductForm({
               <label className={labelClass} htmlFor="p-sale">Sale price (৳)</label>
               <input id="p-sale" type="number" min={1} className={inputClass} value={p.salePrice ?? ""} onChange={(e) => set("salePrice", optionalNum(e.target.value))} />
             </div>
+            <div className="col-span-2">
+              <label className={labelClass} htmlFor="p-cost">কেনা দাম / Cost (৳)</label>
+              <input id="p-cost" type="number" min={0} className={inputClass} value={p.costPrice ?? ""} placeholder="লাভ-ক্ষতির হিসাবের জন্য" onChange={(e) => set("costPrice", optionalNum(e.target.value))} />
+              <p className="mt-1 text-xs text-muted-foreground">শুধু অ্যাডমিন দেখতে পান, কাস্টমার নয়।</p>
+            </div>
             <div>
               <label className={labelClass} htmlFor="p-stock">Stock qty</label>
               <input id="p-stock" type="number" min={0} className={inputClass} value={p.stock} onChange={(e) => set("stock", num(e.target.value))} />
@@ -273,7 +290,7 @@ export function ProductForm({
               </label>
             ))}
           </div>
-          <Button type="submit" size="lg" className="h-10 w-full font-bold" disabled={pending || uploading > 0}>
+          <Button type="submit" size="lg" className="h-10 w-full font-bold" disabled={pending || uploading > 0 || videoBusy}>
             {pending ? <Loader2 className="animate-spin" /> : <Save />} {p.id ? "Save changes" : "Create product"}
           </Button>
           {p.id && canDelete && (

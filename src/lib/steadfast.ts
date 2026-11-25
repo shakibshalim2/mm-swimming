@@ -150,3 +150,6 @@ export function mapSteadfastStatus(status: string): "DELIVERED" | "RETURNED" | n
   if (status === "cancelled") return "RETURNED";
   return null;
 }
+
+/** Low-level GET/POST for other Steadfast features (payments). */
+export const steadfastRequest = request;

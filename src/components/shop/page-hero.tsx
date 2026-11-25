@@ -5,16 +5,16 @@ import { ChevronRight } from "lucide-react";
 /** Title band used at the top of content pages (About, Contact, policies…). */
 export function PageHero({ title, subtitle, crumb }: { title: string; subtitle?: ReactNode; crumb: string }) {
   return (
-    <section className="bg-water relative overflow-hidden text-white">
-      <div className="caustics absolute inset-0" aria-hidden="true" />
+    <section className="bg-water relative isolate overflow-hidden text-white">
+      <div className="caustics" aria-hidden="true" />
       <div className="relative mx-auto max-w-7xl px-4 py-10 md:py-14">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-xs text-white/70">
           <Link href="/" className="hover:text-white">Home</Link>
           <ChevronRight className="size-3" />
           <span className="text-white">{crumb}</span>
         </nav>
-        <h1 className="mt-3 font-bangla text-3xl font-bold md:text-4xl">{title}</h1>
-        {subtitle && <p className="mt-3 max-w-2xl font-bangla text-white/80">{subtitle}</p>}
+        <h1 className="rise font-display mt-3 text-3xl font-bold md:text-5xl">{title}</h1>
+        {subtitle && <p className="rise mt-3 max-w-2xl font-bangla text-lg text-white/90" style={{ "--d": "90ms" } as React.CSSProperties}>{subtitle}</p>}
       </div>
     </section>
   );

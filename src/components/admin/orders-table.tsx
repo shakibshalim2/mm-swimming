@@ -14,7 +14,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { Risk } from "@/lib/risk";
 import { ConfirmButton } from "./confirm-button";
+import { OrderRowActions } from "./order-row-actions";
+import { RiskBadge } from "./risk-badge";
 import {
   Card,
   ORDER_STATUSES,
@@ -42,6 +45,13 @@ export type OrderRow = {
   courierError: string | null;
   source: OrderSourceValue;
   createdAt: string;
+  consignmentId: string | null;
+  address: string;
+  /** First item name (+ "and N more") */
+  items: string;
+  risk: Risk;
+  paymentMethod: string;
+  bkashTrxId: string | null;
 };
 
 export function showResult(result: ActionResult) {
@@ -51,12 +61,11 @@ export function showResult(result: ActionResult) {
 }
 
 function CourierCell({ o }: { o: OrderRow }) {
-  if (o.trackingCode || o.courier) {
+  if (o.consignmentId || o.trackingCode || o.courier) {
     return (
       <div className="space-y-0.5">
-        <Pill tone="blue">{o.courier ?? "courier"}</Pill>
-        {o.trackingCode && <p className="font-mono text-xs">{o.trackingCode}</p>}
-        {o.courierStatus && <p className="text-xs text-muted-foreground">{o.courierStatus.replaceAll("_", " ")}</p>}
+        <Pill tone="green">● Sent{o.courier && o.courier !== "steadfast" ? ` · ${o.courier}` : ""}</Pill>
+        {(o.consignmentId || o.trackingCode) && <p className="font-mono text-xs text-muted-foreground">{o.consignmentId ?? o.trackingCode}</p>}
       </div>
     );
   }
@@ -67,7 +76,33 @@ function CourierCell({ o }: { o: OrderRow }) {
       </span>
     );
   }
-  return <span className="text-xs text-muted-foreground">—</span>;
+  return <Pill tone="amber">পাঠানো হয়নি</Pill>;
+}
+
+/** Status text reported by the courier, e.g. "in review", "delivered". */
+function DeliveryCell({ o }: { o: OrderRow }) {
+  if (!o.courierStatus) return <span className="text-xs text-muted-foreground">—</span>;
+  const text = o.courierStatus.replaceAll("_", " ");
+  const tone = /deliver/.test(text) && !/partial|cancel/.test(text) ? "green" : /cancel|return/.test(text) ? "red" : "neutral";
+  return <Pill tone={tone}>{text}</Pill>;
+}
+
+function PaymentCell({ o }: { o: OrderRow }) {
+  if (o.paymentMethod === "BKASH") {
+    return (
+      <div className="space-y-0.5" title={o.bkashTrxId ? `TrxID: ${o.bkashTrxId}` : undefined}>
+        <span className="inline-flex items-center rounded-full bg-[#e2136e]/10 px-2 py-0.5 text-xs font-semibold text-[#b0105a] ring-1 ring-[#e2136e]/25 ring-inset">bKash</span>
+        <p className="font-mono text-xs text-muted-foreground">{o.bkashTrxId ?? "—"}</p>
+      </div>
+    );
+  }
+  const paid = o.status === "DELIVERED";
+  return (
+    <div className="space-y-0.5">
+      <Pill>COD</Pill>
+      <p className={cn("text-xs", paid ? "font-semibold text-emerald-700" : "text-muted-foreground")}>{paid ? "Paid" : "Unpaid"}</p>
+    </div>
+  );
 }
 
 export function OrdersTable({
@@ -122,7 +157,7 @@ export function OrdersTable({
   return (
     <>
       {/* Desktop table */}
-      <Card className="hidden overflow-x-auto md:block">
+      <Card className="hidden overflow-x-auto lg:block">
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/50 text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase">
             <tr>
@@ -137,10 +172,16 @@ export function OrdersTable({
               </th>
               <th className="p-3">Order</th>
               <th className="p-3">Customer</th>
+              <th className="p-3">Items</th>
               <th className="p-3">Total</th>
+              <th className="p-3">Payment</th>
               <th className="p-3">Status</th>
-              <th className="p-3">Courier</th>
-              <th className="p-3">Date</th>
+              <th className="p-3">Steadfast</th>
+              <th className="p-3">Risk</th>
+              <th className="p-3">Delivery</th>
+              <th className="p-3">
+                <span className="sr-only">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -159,24 +200,42 @@ export function OrdersTable({
                   <Link href={`/admin/orders/${o.id}`} className="font-bold text-ocean hover:underline">
                     {o.orderNumber}
                   </Link>
-                  <p className="text-xs text-muted-foreground">
-                    {o.itemCount} item{o.source !== "WEBSITE" && <> · {SOURCE_LABEL[o.source]}</>}
-                  </p>
+                  <p className="text-xs whitespace-nowrap text-muted-foreground">{formatDateTime(o.createdAt)}</p>
+                  {o.source !== "WEBSITE" && <p className="text-xs text-muted-foreground">{SOURCE_LABEL[o.source]}</p>}
                 </td>
+                <td className="max-w-48 p-3">
+                  <p className="truncate font-semibold">{o.customerName}</p>
+                  <p className="text-xs text-muted-foreground">{o.phone}</p>
+                  <p className="truncate text-xs text-muted-foreground">{o.location}</p>
+                </td>
+                <td className="max-w-44 p-3">
+                  <p className="line-clamp-2 text-xs">{o.items}</p>
+                </td>
+                <td className="p-3 font-bold whitespace-nowrap">{formatPrice(o.total)}</td>
                 <td className="p-3">
-                  <p className="font-semibold">{o.customerName}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {o.phone} · {o.location}
-                  </p>
+                  <PaymentCell o={o} />
                 </td>
-                <td className="p-3 font-bold">{formatPrice(o.total)}</td>
                 <td className="p-3">
                   <StatusBadge status={o.status} />
                 </td>
                 <td className="p-3">
                   <CourierCell o={o} />
                 </td>
-                <td className="p-3 text-xs whitespace-nowrap text-muted-foreground">{formatDateTime(o.createdAt)}</td>
+                <td className="p-3">
+                  <RiskBadge risk={o.risk} />
+                </td>
+                <td className="p-3">
+                  <DeliveryCell o={o} />
+                </td>
+                <td className="p-3">
+                  <OrderRowActions
+                    o={o}
+                    steadfastReady={steadfastReady}
+                    busy={pending && running === `row-${o.id}`}
+                    onSend={() => run(`row-${o.id}`, () => sendToSteadfast([o.id]))}
+                    onSync={() => run(`row-${o.id}`, () => syncCourierStatus([o.id]))}
+                  />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -184,7 +243,7 @@ export function OrdersTable({
       </Card>
 
       {/* Mobile cards */}
-      <div className="space-y-3 md:hidden">
+      <div className="space-y-3 lg:hidden">
         <label className="flex items-center gap-2 px-1 text-sm font-semibold">
           <input type="checkbox" checked={allSelected} onChange={toggleAll} className="size-4 accent-[var(--ocean)]" />{" "}
           Select all
@@ -212,8 +271,20 @@ export function OrdersTable({
                 <p className="text-xs text-muted-foreground">
                   {o.location} · {formatDateTime(o.createdAt)}
                 </p>
-                <div className="mt-2 flex items-end justify-between">
+                <p className="mt-1 line-clamp-1 text-xs text-foreground/80">{o.items}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <RiskBadge risk={o.risk} />
                   <CourierCell o={o} />
+                  <DeliveryCell o={o} />
+                </div>
+                <div className="mt-3 flex items-center justify-between gap-2 border-t pt-3">
+                  <OrderRowActions
+                    o={o}
+                    steadfastReady={steadfastReady}
+                    busy={pending && running === `row-${o.id}`}
+                    onSend={() => run(`row-${o.id}`, () => sendToSteadfast([o.id]))}
+                    onSync={() => run(`row-${o.id}`, () => syncCourierStatus([o.id]))}
+                  />
                   <span className="font-bold">{formatPrice(o.total)}</span>
                 </div>
               </div>
@@ -224,7 +295,7 @@ export function OrdersTable({
 
       {/* Bulk action bar */}
       {selectedIds.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-white/95 shadow-[0_-8px_24px_rgb(0_0_0/0.08)] backdrop-blur lg:left-60">
+        <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-40 border-t bg-white/95 shadow-[0_-8px_24px_rgb(0_0_0/0.08)] backdrop-blur lg:bottom-0 lg:left-64 xl:left-72">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 p-3 md:px-6">
             <span className="flex items-center gap-2 text-sm font-bold">
               <button
@@ -264,7 +335,7 @@ export function OrdersTable({
               size="sm"
               className="h-9"
               disabled={pending || !steadfastReady}
-              title={steadfastReady ? undefined : "Set STEADFAST_API_KEY and STEADFAST_SECRET_KEY first"}
+              title={steadfastReady ? undefined : "আগে Admin → Integrations-এ Steadfast key দিন"}
               onClick={() => run("steadfast", () => sendToSteadfast(selectedIds))}
             >
               {spinner("steadfast") ?? <Send />} Send to Steadfast

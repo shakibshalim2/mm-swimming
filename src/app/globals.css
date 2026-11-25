@@ -7,9 +7,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-montserrat), var(--font-hind), ui-sans-serif, system-ui, sans-serif;
-  --font-bangla: var(--font-hind), var(--font-montserrat), ui-sans-serif, sans-serif;
-  --font-heading: var(--font-montserrat), var(--font-hind), ui-sans-serif, sans-serif;
+  --font-sans: var(--font-hind), ui-sans-serif, system-ui, sans-serif;
+  --font-bangla: var(--font-hind), ui-sans-serif, sans-serif;
+  --font-heading: var(--font-anek), var(--font-hind), ui-sans-serif, sans-serif;
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -29,6 +29,7 @@
   --color-ocean: var(--ocean);
   --color-ocean-deep: var(--ocean-deep);
   --color-aqua: var(--aqua);
+  --color-shallow: var(--shallow);
   --color-sale: var(--sale);
   --color-whatsapp: var(--whatsapp);
   --radius-sm: calc(var(--radius) * 0.6);
@@ -40,31 +41,32 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Brand: deep pool blue + aqua, sharp corners like the reference store */
+/* Brand: pool-deck white, pool blue, mosaic aqua */
 :root {
-  --background: oklch(0.99 0.003 230);
-  --foreground: oklch(0.22 0.03 245);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.03 245);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.03 245);
-  --primary: oklch(0.48 0.13 240);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.95 0.025 225);
-  --secondary-foreground: oklch(0.3 0.08 240);
-  --muted: oklch(0.965 0.008 230);
-  --muted-foreground: oklch(0.5 0.025 245);
-  --accent: oklch(0.94 0.035 215);
-  --accent-foreground: oklch(0.3 0.08 240);
+  --background: #f7fafc;
+  --foreground: #10324a;
+  --card: #ffffff;
+  --card-foreground: #10324a;
+  --popover: #ffffff;
+  --popover-foreground: #10324a;
+  --primary: #0b6fb3;
+  --primary-foreground: #ffffff;
+  --secondary: #e6f3f9;
+  --secondary-foreground: #0a3554;
+  --muted: #eff5f8;
+  --muted-foreground: #587184;
+  --accent: #dcf0f7;
+  --accent-foreground: #0a3554;
   --destructive: oklch(0.577 0.215 27);
-  --border: oklch(0.91 0.012 235);
-  --input: oklch(0.88 0.015 235);
-  --ring: oklch(0.62 0.13 230);
-  --radius: 0.3rem;
+  --border: #dbe6ed;
+  --input: #c9d9e3;
+  --ring: #2e93cc;
+  --radius: 0.5rem;
 
-  --ocean: oklch(0.48 0.13 240);
-  --ocean-deep: oklch(0.27 0.075 245);
-  --aqua: oklch(0.76 0.13 205);
+  --ocean: #0b6fb3;
+  --ocean-deep: #0a3554;
+  --aqua: #3cc3df;
+  --shallow: #e6f3f9;
   --sale: oklch(0.58 0.21 27);
   --whatsapp: oklch(0.63 0.17 150);
 }
@@ -84,6 +86,11 @@
     @apply font-sans;
     scroll-behavior: smooth;
   }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+  }
   [lang="bn"],
   .font-bangla {
     font-family: var(--font-bangla);
@@ -91,17 +98,114 @@
 }
 
 @layer utilities {
+  /* Pool water: lighter near the surface, deeper further down */
   .bg-water {
-    background-color: var(--ocean-deep);
-    background-image:
-      radial-gradient(ellipse 80% 60% at 85% 10%, color-mix(in oklch, var(--aqua) 45%, transparent), transparent 60%),
-      radial-gradient(ellipse 70% 50% at 10% 90%, color-mix(in oklch, var(--ocean) 70%, transparent), transparent 70%),
-      linear-gradient(160deg, var(--ocean-deep), color-mix(in oklch, var(--ocean) 80%, var(--ocean-deep)));
+    background-color: #0b6fb3;
+    background-image: linear-gradient(180deg, #1b8dc7 0%, #0e74b5 45%, #0a5893 100%);
   }
-  .caustics {
-    background-image:
-      radial-gradient(circle at 20% 30%, rgb(255 255 255 / 0.07) 0 2px, transparent 3px),
-      radial-gradient(circle at 70% 60%, rgb(255 255 255 / 0.06) 0 2px, transparent 3px);
-    background-size: 46px 46px, 64px 64px;
+  .bg-water-deep {
+    background-color: #0a3554;
+    background-image: linear-gradient(180deg, #0c4568 0%, #0a3554 55%, #082a43 100%);
+  }
+  /* The mosaic tile band at a pool's waterline */
+  .waterline {
+    height: 12px;
+    background: #fff url("/waterline.svg") repeat-x 0 0 / 48px 12px;
+  }
+  .font-display {
+    font-family: var(--font-heading);
+    font-stretch: 88%;
+  }
+}
+
+/* Light patterns on a pool floor: two layers drift past each other (transform only, GPU friendly) */
+.caustics {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.caustics::before,
+.caustics::after {
+  content: "";
+  position: absolute;
+  inset: -640px;
+  background: url("/caustics.svg") repeat;
+  will-change: transform;
+}
+.caustics::before {
+  background-size: 480px;
+  opacity: 0.22;
+  animation: caustics-a 38s linear infinite;
+}
+.caustics::after {
+  background-size: 640px;
+  opacity: 0.16;
+  animation: caustics-b 52s linear infinite;
+}
+@keyframes caustics-a {
+  to {
+    transform: translate3d(480px, 480px, 0);
+  }
+}
+@keyframes caustics-b {
+  to {
+    transform: translate3d(-640px, 640px, 0);
+  }
+}
+
+/* The one page-load moment: hero text rises out of the water */
+.rise {
+  animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+/* FAQ accordion: smooth open/close where the browser supports it */
+:root {
+  interpolate-size: allow-keywords;
+}
+details.faq::details-content {
+  block-size: 0;
+  overflow: hidden;
+  transition:
+    block-size 0.3s ease,
+    content-visibility 0.3s allow-discrete;
+}
+details.faq[open]::details-content {
+  block-size: auto;
+}
+
+/* Order placed: the check pops in and two soft rings spread out like a drop in water */
+.pop {
+  animation: pop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+.ripple {
+  animation: ripple 1.8s ease-out 0.3s 2 both;
+}
+@keyframes pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes ripple {
+  from { transform: scale(0.85); opacity: 0.55; }
+  to { transform: scale(1.9); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  details.faq::details-content {
+    transition: none;
+  }
+  .caustics::before,
+  .caustics::after,
+  .rise,
+  .pop,
+  .ripple {
+    animation: none;
   }
 }

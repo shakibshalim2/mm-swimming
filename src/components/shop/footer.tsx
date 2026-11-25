@@ -5,9 +5,11 @@ import { connection } from "next/server";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { services, site, whatsappLink } from "@/config/site";
 import { getCategories, getSettings } from "@/lib/catalog";
+import { SocialLinks } from "./social-links";
 import { shopCategories } from "@/lib/catalog-filters";
+import { getPolicyPages } from "@/lib/pages";
 import { Logo } from "./logo";
-import { FacebookIcon, WhatsAppIcon } from "./icons";
+import { WhatsAppIcon } from "./icons";
 
 async function CurrentYear() {
   "use cache";
@@ -15,18 +17,18 @@ async function CurrentYear() {
   return new Date().getFullYear();
 }
 
-const iconLink = "grid size-9 place-items-center rounded-full bg-white/10 hover:bg-white/20";
-
-/** Facebook link from admin Settings (falls back to the config file). */
-async function FacebookLink() {
+/** Policy pages switched on in Admin → Pages & Photos. */
+async function PolicyLinks() {
   await connection();
-  const url = (await getSettings()).facebookUrl || site.facebookUrl;
-  if (!url) return null;
-  return (
-    <a href={url} target="_blank" rel="noopener noreferrer" className={iconLink} aria-label="Facebook">
-      <FacebookIcon className="size-4" />
-    </a>
-  );
+  return (await getPolicyPages())
+    .filter((p) => p.enabled)
+    .map((p) => (
+      <li key={p.slug}>
+        <Link href={`/${p.slug}`} className="hover:text-aqua">
+          {p.label}
+        </Link>
+      </li>
+    ));
 }
 
 /** Shop categories from admin → Categories. */
@@ -65,26 +67,19 @@ async function ContactDetails() {
 
 export function Footer() {
   return (
-    <footer className="mt-auto bg-ocean-deep text-white/80">
+    <footer className="bg-water-deep mt-auto text-white/80">
+      <div className="waterline" aria-hidden="true" />
       <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-6 gap-y-8 px-4 py-10 md:gap-10 md:py-12 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1.2fr]">
         <div className="col-span-2 space-y-4 lg:col-span-1">
           <Logo inverted />
           <p className="font-bangla text-sm leading-relaxed">{site.description}</p>
-          <div className="flex gap-2">
-            <Suspense fallback={null}>
-              <FacebookLink />
-            </Suspense>
-            <a href={whatsappLink()} target="_blank" rel="noopener noreferrer" className={iconLink} aria-label="WhatsApp">
-              <WhatsAppIcon className="size-4" />
-            </a>
-            <a href={site.phoneHref} className={iconLink} aria-label="Call us">
-              <Phone className="size-4" />
-            </a>
-          </div>
+          <Suspense fallback={null}>
+            <SocialLinks />
+          </Suspense>
         </div>
 
         <div className="col-span-2 sm:col-span-1">
-          <h2 className="mb-4 text-sm font-bold tracking-wider text-white uppercase">Services</h2>
+          <h2 className="mb-4 text-base font-semibold text-white">Services</h2>
           <ul className="space-y-2 text-sm">
             {services.slice(0, 6).map((s) => (
               <li key={s.title}>
@@ -97,7 +92,7 @@ export function Footer() {
         </div>
 
         <div>
-          <h2 className="mb-4 text-sm font-bold tracking-wider text-white uppercase">Shop</h2>
+          <h2 className="mb-4 text-base font-semibold text-white">Shop</h2>
           <ul className="space-y-2 text-sm">
             <li><Link href="/products" className="hover:text-aqua">All Products</Link></li>
             <Suspense fallback={null}>
@@ -109,18 +104,20 @@ export function Footer() {
         </div>
 
         <div>
-          <h2 className="mb-4 text-sm font-bold tracking-wider text-white uppercase">Company</h2>
+          <h2 className="mb-4 text-base font-semibold text-white">Company</h2>
           <ul className="space-y-2 text-sm">
             <li><Link href="/about" className="hover:text-aqua">About Us</Link></li>
             <li><Link href="/contact" className="hover:text-aqua">Contact / Get a Quote</Link></li>
-            <li><Link href="/return-policy" className="hover:text-aqua">Return & Refund Policy</Link></li>
-            <li><Link href="/privacy-policy" className="hover:text-aqua">Privacy Policy</Link></li>
-            <li><Link href="/terms" className="hover:text-aqua">Terms & Conditions</Link></li>
+            <li><Link href="/#faq" className="hover:text-aqua">FAQ</Link></li>
+            <li><Link href="/#pool-calculator" className="hover:text-aqua">Pool Calculator</Link></li>
+            <Suspense fallback={null}>
+              <PolicyLinks />
+            </Suspense>
           </ul>
         </div>
 
         <div className="col-span-2 sm:col-span-1">
-          <h2 className="mb-4 text-sm font-bold tracking-wider text-white uppercase">Contact</h2>
+          <h2 className="mb-4 text-base font-semibold text-white">Contact</h2>
           <ul className="space-y-3 text-sm">
             <li>
               <a href={site.phoneHref} className="flex items-center gap-2.5 hover:text-aqua">
@@ -146,7 +143,10 @@ export function Footer() {
       </div>
       <div className="border-t border-white/10">
         <p className="mx-auto max-w-7xl px-4 py-4 text-center text-xs text-white/60">
-          © <CurrentYear /> {site.name}. All rights reserved.
+          © <CurrentYear /> {site.name}. All rights reserved.{" "}
+          <span className="whitespace-nowrap">
+            | Development By <strong className="font-semibold text-white">Doyel Agency Point</strong>
+          </span>
         </p>
       </div>
     </footer>

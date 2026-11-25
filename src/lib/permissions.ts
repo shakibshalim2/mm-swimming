@@ -9,7 +9,12 @@ export const PERMISSIONS = [
   { key: "inquiries", label: "Inquiries", hint: "Contact পেজের সার্ভিস/কোটেশন রিকোয়েস্ট", href: "/admin/inquiries" },
   { key: "products", label: "Products", hint: "প্রোডাক্ট যোগ, এডিট, দাম, স্টক, ছবি", href: "/admin/products" },
   { key: "categories", label: "Categories", hint: "ক্যাটাগরি যোগ ও এডিট", href: "/admin/categories" },
+  { key: "profit", label: "Profit & Loss", hint: "লাভ-ক্ষতি, কেনা দাম ও খরচের হিসাব", href: "/admin/profit" },
+  { key: "ads", label: "Meta Ads", hint: "Facebook/Instagram বিজ্ঞাপনের খরচ ও ফলাফল", href: "/admin/ads" },
+  { key: "reviews", label: "Reviews", hint: "কাস্টমারের প্রোডাক্ট রিভিউ অনুমোদন, লুকানো ও উত্তর", href: "/admin/reviews" },
+  { key: "pages", label: "Pages & Photos", hint: "Privacy/Shipping/Return/Terms পেজ ও হোমপেজের ছবি", href: "/admin/pages" },
   { key: "settings", label: "Settings", hint: "ডেলিভারি চার্জ, নোটিশ, যোগাযোগের তথ্য, Pixel/GTM", href: "/admin/settings" },
+  { key: "sms", label: "SMS", hint: "SMS API key, অর্ডার/ডেলিভারি/OTP মেসেজ ও SMS লগ", href: "/admin/sms" },
   { key: "integrations", label: "Integrations", hint: "Steadfast API key ও webhook token", href: "/admin/integrations" },
   { key: "delete", label: "Delete", hint: "যে সেকশনে access আছে সেখানে কিছু ডিলিট করতে পারবেন", href: null },
 ] as const;

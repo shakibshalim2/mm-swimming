@@ -86,3 +86,16 @@ export async function streamDeepseek(apiKey: string, model: string, messages: Ch
     },
   });
 }
+
+/** One full (non-streaming) answer, used for the admin AI reports. */
+export async function completeDeepseek(apiKey: string, model: string, messages: ChatMessage[], maxTokens = 1200): Promise<string> {
+  const res = await call(
+    apiKey,
+    { model, messages, max_tokens: maxTokens, temperature: 0.3, thinking: { type: "disabled" } },
+    AbortSignal.timeout(90_000),
+  );
+  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+  const text = data.choices?.[0]?.message?.content?.trim();
+  if (!text) throw new AiError("DeepSeek কোনো উত্তর দেয়নি", 502);
+  return text;
+}

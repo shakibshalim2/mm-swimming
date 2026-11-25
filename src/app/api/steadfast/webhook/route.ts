@@ -1,9 +1,11 @@
 import { timingSafeEqual } from "node:crypto";
+import { after } from "next/server";
 import { z } from "zod";
 import { logActivity, SYSTEM_STEADFAST } from "@/lib/activity";
 import { prisma } from "@/lib/db";
 import { getSteadfastWebhookToken } from "@/lib/integrations";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { sendDeliveredSms } from "@/lib/sms";
 import { mapSteadfastStatus } from "@/lib/steadfast";
 
 /**
@@ -73,6 +75,10 @@ export async function POST(request: Request) {
       ...(mapped && order.status !== "CANCELLED" ? { status: mapped } : {}),
     },
   });
+
+  if (mapped === "DELIVERED" && order.status !== "CANCELLED") {
+    after(() => sendDeliveredSms([order.id]).catch((e) => console.error("delivered SMS failed", e)));
+  }
 
   await logActivity(SYSTEM_STEADFAST, {
     action: "order.courier_webhook",

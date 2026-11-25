@@ -1,15 +1,18 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { OrderSource, OrderStatus } from "@/generated/prisma/enums";
 import { changes, fieldList, listNames, logActivity } from "@/lib/activity";
 import { NO_ACCESS_MESSAGE, requirePermission } from "@/lib/auth";
+import { ensureCustomer } from "@/lib/customer-auth";
 import { prisma } from "@/lib/db";
 import { normalizeBdPhone } from "@/lib/format";
 import { steadfastReady } from "@/lib/integrations";
 import { newOrderNumber, newPublicToken } from "@/lib/orders";
+import { sendDeliveredSms, sendOrderPlacedSms } from "@/lib/sms";
 import {
   createSteadfastBulk,
   createSteadfastOrder,
@@ -38,6 +41,7 @@ export async function setOrdersStatus(ids: unknown, status: unknown): Promise<Ac
 
   const before = await prisma.order.findMany({ where: { id: { in: list } }, select: { orderNumber: true, status: true } });
   const { count } = await prisma.order.updateMany({ where: { id: { in: list } }, data: { status: s.data } });
+  if (s.data === "DELIVERED") after(() => sendDeliveredSms(list).catch((e) => console.error("delivered SMS failed", e)));
   refresh();
   await logActivity(admin, {
     action: "order.status",
@@ -182,6 +186,7 @@ export async function syncCourierStatus(ids: unknown): Promise<ActionResult> {
   if (orders.length === 0) return { ok: false, message: "সিলেক্ট করা অর্ডারের কোনোটি Steadfast-এ পাঠানো হয়নি" };
 
   let updated = 0;
+  const delivered: number[] = [];
   const errors: string[] = [];
   // A few requests at a time to stay gentle on the courier API
   for (let i = 0; i < orders.length; i += 5) {
@@ -195,12 +200,14 @@ export async function syncCourierStatus(ids: unknown): Promise<ActionResult> {
             data: { courierStatus, courierError: null, ...(status ? { status } : {}) },
           });
           updated++;
+          if (status === "DELIVERED") delivered.push(o.id);
         } catch (err) {
           errors.push(`${o.orderNumber}: ${err instanceof Error ? err.message : "failed"}`);
         }
       }),
     );
   }
+  if (delivered.length) after(() => sendDeliveredSms(delivered).catch((e) => console.error("delivered SMS failed", e)));
   refresh();
   await logActivity(admin, {
     action: "order.courier_sync",
@@ -270,6 +277,7 @@ export async function updateOrder(input: unknown): Promise<ActionResult> {
     consignmentId: d.consignmentId || null,
   };
   await prisma.order.update({ where: { id: d.id }, data });
+  if (d.status === "DELIVERED" && existing.status !== "DELIVERED") after(() => sendDeliveredSms([d.id]).catch((e) => console.error("delivered SMS failed", e)));
   const changed = changes(existing, data);
   if (changed) {
     await logActivity(admin, {
@@ -354,6 +362,7 @@ export async function createManualOrder(input: unknown): Promise<ActionResult & 
       variantName: variant?.name ?? null,
       imageUrl: variant?.imageUrl ?? product.images[0]?.url ?? null,
       unitPrice: item.unitPrice,
+      unitCost: variant?.costPrice ?? product.costPrice ?? null,
       quantity: item.quantity,
       lineTotal: item.unitPrice * item.quantity,
     });
@@ -394,6 +403,13 @@ export async function createManualOrder(input: unknown): Promise<ActionResult & 
         entityId: order.orderNumber,
         summary: `নতুন অর্ডার ${order.orderNumber} তৈরি করেছেন (${d.customerName}, ৳${total})`,
         details: { source: d.source, status: d.status, total, discount: d.discount, items: lines.map((l) => `${l.productName.split("|")[0].trim()} x${l.quantity}`) },
+      });
+      // Phone/WhatsApp orders get an account and the order SMS too
+      const made = { id: order.id, phone: order.phone, name: order.customerName, status: order.status };
+      after(async () => {
+        await ensureCustomer(made.phone, made.name).catch((e) => console.error("ensureCustomer failed", e));
+        if (made.status === "DELIVERED") await sendDeliveredSms([made.id]).catch(() => {});
+        else if (made.status !== "CANCELLED") await sendOrderPlacedSms(made.id).catch((e) => console.error("order SMS failed", e));
       });
       refresh();
       return { ok: true, message: `অর্ডার ${order.orderNumber} তৈরি হয়েছে`, id: order.id };

@@ -2,13 +2,16 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/lib/db";
 import { effectivePrice } from "@/lib/format";
+import { isPlatformUrl, parseSocialLinks, type SocialLink } from "@/config/social";
 
 /** Cache tags. Admin actions call updateTag() with these after edits. */
 export const TAGS = {
+  pages: "pages",
   products: "products",
   categories: "categories",
   settings: "settings",
   locations: "locations",
+  reviews: "reviews",
 } as const;
 
 export type ProductCardData = {
@@ -21,6 +24,11 @@ export type ProductCardData = {
   inStock: boolean;
   hasVariants: boolean;
   categoryName: string | null;
+  /** Pieces sold (cancelled/returned orders not counted) */
+  sold: number;
+  /** Approved reviews */
+  reviewCount: number;
+  rating: number | null;
 };
 
 export type CategoryData = {
@@ -79,7 +87,37 @@ function toCard(p: CardRow): ProductCardData {
     inStock: p.inStock,
     hasVariants: p._count.variants > 0,
     categoryName: p.category?.name ?? null,
+    sold: 0,
+    reviewCount: 0,
+    rating: null,
   };
+}
+
+/** Sold pieces and approved review stats for a set of products. */
+export async function productStats(ids: number[]): Promise<Map<number, { sold: number; reviewCount: number; rating: number | null }>> {
+  const out = new Map<number, { sold: number; reviewCount: number; rating: number | null }>();
+  if (!ids.length) return out;
+  const [sold, reviews] = await Promise.all([
+    prisma.orderItem.groupBy({
+      by: ["productId"],
+      where: { productId: { in: ids }, order: { status: { notIn: ["CANCELLED", "RETURNED"] } } },
+      _sum: { quantity: true },
+    }),
+    prisma.productReview.groupBy({ by: ["productId"], where: { productId: { in: ids }, status: "APPROVED" }, _count: true, _avg: { rating: true } }),
+  ]);
+  for (const id of ids) out.set(id, { sold: 0, reviewCount: 0, rating: null });
+  for (const r of sold) if (r.productId) out.get(r.productId)!.sold = r._sum.quantity ?? 0;
+  for (const r of reviews) {
+    const o = out.get(r.productId)!;
+    o.reviewCount = r._count;
+    o.rating = r._avg.rating ? Math.round(r._avg.rating * 10) / 10 : null;
+  }
+  return out;
+}
+
+async function withStats(cards: ProductCardData[]): Promise<ProductCardData[]> {
+  const stats = await productStats(cards.map((c) => c.id));
+  return cards.map((c) => ({ ...c, ...stats.get(c.id) }));
 }
 
 export async function getCategories(): Promise<CategoryData[]> {
@@ -107,7 +145,7 @@ export async function getCategories(): Promise<CategoryData[]> {
 export async function getProducts(filters: ProductFilters) {
   "use cache";
   cacheLife("hours");
-  cacheTag(TAGS.products);
+  cacheTag(TAGS.products, TAGS.reviews);
 
   let categoryIds: number[] | undefined;
   if (filters.category) {
@@ -151,7 +189,7 @@ export async function getProducts(filters: ProductFilters) {
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.min(Math.max(1, filters.page ?? 1), pageCount);
   return {
-    products: cards.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    products: await withStats(cards.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)),
     total,
     page,
     pageCount,
@@ -161,7 +199,7 @@ export async function getProducts(filters: ProductFilters) {
 export async function getFeaturedProducts(limit = 8): Promise<ProductCardData[]> {
   "use cache";
   cacheLife("hours");
-  cacheTag(TAGS.products);
+  cacheTag(TAGS.products, TAGS.reviews);
 
   const rows = await prisma.product.findMany({
     where: { isActive: true },
@@ -169,7 +207,7 @@ export async function getFeaturedProducts(limit = 8): Promise<ProductCardData[]>
     take: limit,
     select: cardSelect,
   });
-  return rows.map(toCard);
+  return withStats(rows.map(toCard));
 }
 
 export type ProductDetail = {
@@ -182,7 +220,12 @@ export type ProductDetail = {
   price: number;
   salePrice: number | null;
   inStock: boolean;
+  stock: number;
   images: string[];
+  videoUrl: string | null;
+  sold: number;
+  reviewCount: number;
+  rating: number | null;
   variants: {
     id: number;
     name: string;
@@ -197,7 +240,7 @@ export type ProductDetail = {
 export async function getProductBySlug(slug: string): Promise<ProductDetail | null> {
   "use cache";
   cacheLife("hours");
-  cacheTag(TAGS.products);
+  cacheTag(TAGS.products, TAGS.reviews);
 
   const p = await prisma.product.findFirst({
     where: { slug, isActive: true },
@@ -208,7 +251,11 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
     },
   });
   if (!p) return null;
+  const stats = (await productStats([p.id])).get(p.id)!;
   return {
+    ...stats,
+    stock: p.stock,
+    videoUrl: p.videoUrl,
     id: p.id,
     slug: p.slug,
     sku: p.sku,
@@ -238,7 +285,7 @@ export async function getRelatedProducts(
 ): Promise<ProductCardData[]> {
   "use cache";
   cacheLife("hours");
-  cacheTag(TAGS.products);
+  cacheTag(TAGS.products, TAGS.reviews);
 
   const rows = await prisma.product.findMany({
     where: {
@@ -250,7 +297,7 @@ export async function getRelatedProducts(
     take: limit,
     select: cardSelect,
   });
-  return rows.map(toCard);
+  return withStats(rows.map(toCard));
 }
 
 export type PublicSettings = {
@@ -264,6 +311,14 @@ export type PublicSettings = {
   officeAddress: string | null;
   /** AI chat bubble: a DeepSeek key is saved and the admin switched it on. */
   aiChat: boolean;
+  /** Social media links the admin switched on (Admin → Settings). */
+  socials: SocialLink[];
+  /** Checkout: personal bKash Send Money next to cash on delivery */
+  bkashEnabled: boolean;
+  bkashNumber: string | null;
+  /** e.g. "১–২ দিন" */
+  deliveryTimeInside: string;
+  deliveryTimeOutside: string;
 };
 
 export async function getSettings(): Promise<PublicSettings> {
@@ -282,6 +337,11 @@ export async function getSettings(): Promise<PublicSettings> {
     facebookUrl: s?.facebookUrl ?? null,
     officeAddress: s?.officeAddress ?? null,
     aiChat: !!s?.aiEnabled && !!s?.deepseekApiKeyEnc,
+    socials: parseSocialLinks(s?.socialLinks, s?.facebookUrl).filter((l) => l.enabled && isPlatformUrl(l.platform, l.url)),
+    bkashEnabled: !!s?.bkashEnabled && !!s?.bkashNumber,
+    bkashNumber: s?.bkashNumber ?? null,
+    deliveryTimeInside: s?.deliveryTimeInside || "১–২ দিন",
+    deliveryTimeOutside: s?.deliveryTimeOutside || "২–৪ দিন",
   };
 }
 
@@ -317,4 +377,77 @@ export async function getAreas(zoneId: number): Promise<LocationOption[]> {
     orderBy: { name: "asc" },
     select: { id: true, name: true },
   });
+}
+
+/** Current card data for saved (wishlist) products, in the given order. Hidden products are left out. */
+export async function getCardsByIds(ids: number[]): Promise<ProductCardData[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(TAGS.products, TAGS.reviews);
+  if (!ids.length) return [];
+  const rows = await prisma.product.findMany({ where: { id: { in: ids }, isActive: true }, select: cardSelect });
+  const byId = new Map(rows.map((r) => [r.id, toCard(r)]));
+  return withStats(ids.flatMap((id) => byId.get(id) ?? []));
+}
+
+/** Delivery time shown on product cards and pages (Admin → Settings). */
+export async function getDeliveryTime(): Promise<{ inside: string; outside: string }> {
+  const s = await getSettings();
+  return { inside: s.deliveryTimeInside, outside: s.deliveryTimeOutside };
+}
+
+export type PublicReview = { id: number; name: string; rating: number; text: string; reply: string | null; date: string };
+
+/** Approved reviews for the product page, plus how many of each star (5 → 1). */
+export async function getProductReviews(productId: number): Promise<{ items: PublicReview[]; stars: number[] }> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(TAGS.reviews);
+  const [rows, dist] = await Promise.all([
+    prisma.productReview.findMany({
+      where: { productId, status: "APPROVED" },
+      orderBy: { createdAt: "desc" },
+      take: 30,
+      select: { id: true, rating: true, text: true, reply: true, createdAt: true, customer: { select: { name: true } } },
+    }),
+    prisma.productReview.groupBy({ by: ["rating"], where: { productId, status: "APPROVED" }, _count: true }),
+  ]);
+  return {
+    // Only the first name is shown publicly
+    items: rows.map((r) => ({ id: r.id, name: r.customer.name.trim().split(/\s+/)[0] || "Customer", rating: r.rating, text: r.text, reply: r.reply, date: r.createdAt.toISOString() })),
+    stars: [5, 4, 3, 2, 1].map((n) => dist.find((d) => d.rating === n)?._count ?? 0),
+  };
+}
+
+/**
+ * "Customers also add" at checkout: in-stock, single-option products from the same categories
+ * (and sister categories) as the cart, topped up with featured products. Never what's already in the cart.
+ */
+export async function getCheckoutSuggestions(cartIds: number[], limit = 4): Promise<ProductCardData[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(TAGS.products);
+  if (!cartIds.length) return [];
+  const inCart = await prisma.product.findMany({ where: { id: { in: cartIds } }, select: { categoryId: true, category: { select: { parentId: true } } } });
+  const catIds = [...new Set(inCart.flatMap((p) => (p.categoryId ? [p.categoryId] : [])))];
+  const parents = [...new Set(inCart.flatMap((p) => (p.category?.parentId ? [p.category.parentId] : [])))];
+  const base = { isActive: true, inStock: true, id: { notIn: cartIds }, variants: { none: {} } };
+  const related = catIds.length
+    ? await prisma.product.findMany({
+        where: { ...base, OR: [{ categoryId: { in: catIds } }, ...(parents.length ? [{ category: { parentId: { in: parents } } }] : [])] },
+        orderBy: [{ isFeatured: "desc" }, { sortOrder: "asc" }, { id: "asc" }],
+        take: limit,
+        select: cardSelect,
+      })
+    : [];
+  const more =
+    related.length < limit
+      ? await prisma.product.findMany({
+          where: { ...base, id: { notIn: [...cartIds, ...related.map((r) => r.id)] }, isFeatured: true },
+          orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+          take: limit - related.length,
+          select: cardSelect,
+        })
+      : [];
+  return [...related, ...more].map(toCard);
 }

@@ -21,7 +21,7 @@ export function CartButton() {
     <button
       type="button"
       onClick={() => setOpen(true)}
-      className="relative grid size-10 place-items-center rounded-md border bg-white text-ocean-deep transition-colors hover:border-ocean hover:text-ocean"
+      className="relative grid size-11 place-items-center rounded-full bg-shallow text-ocean-deep transition-colors hover:bg-ocean hover:text-white"
       aria-label={`Cart, ${shown} items`}
     >
       <ShoppingCart className="size-5" />

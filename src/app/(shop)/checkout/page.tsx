@@ -14,7 +14,7 @@ export default function CheckoutPage() {
     <div className="mx-auto max-w-6xl px-4 py-8 md:py-12">
       <h1 className="text-2xl font-extrabold text-ocean-deep md:text-3xl">Checkout</h1>
       <p className="mt-1 font-bangla text-muted-foreground">
-        আপনার তথ্য দিন। পণ্য হাতে পেয়ে মূল্য পরিশোধ করুন (ক্যাশ অন ডেলিভারি)।
+        আপনার তথ্য দিন। পণ্য হাতে পেয়ে টাকা দিন (ক্যাশ অন ডেলিভারি), অথবা চালু থাকলে bKash-এ পাঠান।
       </p>
       <Suspense fallback={<div className="mt-8 h-96 animate-pulse rounded-md bg-muted" />}>
         <CheckoutData />
@@ -30,6 +30,8 @@ async function CheckoutData() {
     <CheckoutForm
       cities={cities}
       fees={{ inside: settings.deliveryFeeInsideDhaka, outside: settings.deliveryFeeOutsideDhaka }}
+      bkashNumber={settings.bkashEnabled ? settings.bkashNumber : null}
+      deliveryTime={{ inside: settings.deliveryTimeInside, outside: settings.deliveryTimeOutside }}
     />
   );
 }

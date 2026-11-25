@@ -11,7 +11,7 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
 
   return (
     <div className="md:sticky md:top-36 md:self-start">
-      <div className="relative aspect-square overflow-hidden rounded-md border bg-white">
+      <div className="relative aspect-square overflow-hidden rounded-2xl bg-shallow">
         {current ? (
           <Image
             src={current}
@@ -19,7 +19,7 @@ export function ProductGallery({ images, alt }: { images: string[]; alt: string 
             fill
             priority
             sizes="(max-width: 768px) 100vw, 50vw"
-            className="object-contain p-4"
+            className="object-contain p-5 mix-blend-multiply"
           />
         ) : (
           <span className="grid h-full place-items-center text-muted-foreground">

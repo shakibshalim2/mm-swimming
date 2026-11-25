@@ -8,6 +8,12 @@ import { uploadRoot, uploadUrl } from "@/lib/storage";
 
 const MAX_BYTES = 8 * 1024 * 1024;
 
+// ?folder=… → where the file goes, who may upload it, and the largest side in pixels
+const FOLDERS = {
+  products: { permission: "products", size: 1200 },
+  gallery: { permission: "pages", size: 1800 },
+} as const;
+
 /**
  * Admin image upload (one file per request).
  * Every file is decoded and re-encoded as WebP, so only real images are stored.
@@ -15,7 +21,10 @@ const MAX_BYTES = 8 * 1024 * 1024;
 export async function POST(request: Request) {
   const admin = await getCurrentAdmin();
   if (!admin) return Response.json({ error: "Unauthorized" }, { status: 401 });
-  if (!hasPermission(admin, "products")) return Response.json({ error: "Forbidden" }, { status: 403 });
+  const folderName = new URL(request.url).searchParams.get("folder") ?? "products";
+  if (!(folderName in FOLDERS)) return Response.json({ error: "Unknown folder" }, { status: 400 });
+  const folder = FOLDERS[folderName as keyof typeof FOLDERS];
+  if (!hasPermission(admin, folder.permission)) return Response.json({ error: "Forbidden" }, { status: 403 });
 
   // Same-origin check against cross-site form posts
   const origin = request.headers.get("origin");
@@ -44,16 +53,16 @@ export async function POST(request: Request) {
     const meta = await sharp(input, { limitInputPixels: 50_000_000 }).metadata();
     if (!meta.width || !meta.height) throw new Error("not an image");
 
-    const dir = path.join(uploadRoot(), "products");
+    const dir = path.join(/*turbopackIgnore: true*/ uploadRoot(), folderName);
     await mkdir(dir, { recursive: true });
     const name = `${randomUUID()}.webp`;
     await sharp(input, { limitInputPixels: 50_000_000 })
       .rotate()
-      .resize(1200, 1200, { fit: "inside", withoutEnlargement: true })
+      .resize(folder.size, folder.size, { fit: "inside", withoutEnlargement: true })
       .webp({ quality: 82 })
       .toFile(path.join(dir, name));
 
-    return Response.json({ url: uploadUrl(`products/${name}`) });
+    return Response.json({ url: uploadUrl(`${folderName}/${name}`) });
   } catch {
     return Response.json({ error: "এটি সঠিক ছবি নয় (JPG, PNG, WebP দিন)" }, { status: 400 });
   }

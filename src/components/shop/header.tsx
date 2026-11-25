@@ -1,14 +1,16 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { Phone } from "lucide-react";
+import { PackageSearch, Phone, UserRound } from "lucide-react";
 import { site } from "@/config/site";
 import { getCategories } from "@/lib/catalog";
 import { shopCategories } from "@/lib/catalog-filters";
 import { Logo } from "./logo";
 import { SearchBox } from "./search-box";
 import { CartButton } from "./cart-button";
+import { WishlistLink } from "./wishlist-button";
 import { MobileMenu } from "./mobile-menu";
+import { NavLinks, NavList } from "./nav-links";
 
 type NavLink = { href: string; label: string };
 
@@ -30,38 +32,22 @@ async function navLinks(): Promise<NavLink[]> {
   return [...startLinks, ...cats.map((c) => ({ href: `/products?category=${c.slug}`, label: c.name })), ...endLinks];
 }
 
-const trackLink = { href: "/track-order", label: "Track Order" };
-
+/** Phone menu: fixed links live in MobileMenu; categories come from admin → Categories. */
 async function MobileNav() {
-  return <MobileMenu links={[...(await navLinks()), trackLink]} />;
-}
-
-function DesktopLinks({ links }: { links: NavLink[] }) {
-  return (
-    <ul className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-4 text-sm font-semibold whitespace-nowrap">
-      {links.map((l) => (
-        <li key={l.href}>
-          <Link
-            href={l.href}
-            className="inline-block border-b-2 border-transparent px-3 py-2.5 text-ocean-deep transition-colors hover:border-ocean hover:text-ocean"
-          >
-            {l.label}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
+  await connection();
+  const cats = shopCategories(await getCategories());
+  return <MobileMenu categories={cats.map((c) => ({ href: `/products?category=${c.slug}`, label: c.name, count: c.productCount }))} />;
 }
 
 async function DesktopNav() {
-  return <DesktopLinks links={await navLinks()} />;
+  return <NavLinks links={await navLinks()} />;
 }
 
 export function Header() {
   return (
-    <header className="sticky top-0 z-40 border-b bg-white/95 backdrop-blur supports-backdrop-filter:bg-white/85">
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur supports-backdrop-filter:bg-white/85">
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5 md:gap-6 md:py-3">
-        <Suspense fallback={<MobileMenu links={[...staticLinks, trackLink]} />}>
+        <Suspense fallback={<MobileMenu categories={[]} />}>
           <MobileNav />
         </Suspense>
         <Logo />
@@ -74,7 +60,7 @@ export function Header() {
             className="hidden items-center gap-2 text-sm lg:flex"
             aria-label={`Call ${site.phone}`}
           >
-            <span className="grid size-9 place-items-center rounded-full bg-secondary text-ocean">
+            <span className="grid size-10 place-items-center rounded-full bg-shallow text-ocean">
               <Phone className="size-4" />
             </span>
             <span className="leading-tight">
@@ -82,17 +68,36 @@ export function Header() {
               <span className="block font-bold text-ocean-deep">{site.phone}</span>
             </span>
           </a>
+          <span className="hidden sm:block">
+            <WishlistLink />
+          </span>
+          <Link href="/account" aria-label="আমার অ্যাকাউন্ট" title="আমার অ্যাকাউন্ট" className="grid size-10 place-items-center rounded-full bg-shallow text-ocean transition-colors hover:bg-ocean hover:text-white">
+            <UserRound className="size-[18px]" />
+          </Link>
           <CartButton />
         </div>
       </div>
       <div className="px-4 pb-2.5 md:hidden">
         <SearchBox id="search-mobile" />
       </div>
-      <nav className="hidden border-t md:block" aria-label="Main">
-        <Suspense fallback={<DesktopLinks links={staticLinks} />}>
-          <DesktopNav />
-        </Suspense>
-      </nav>
+      <div className="hidden border-t md:block">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-1">
+          <nav aria-label="Main" className="min-w-0">
+            <Suspense fallback={<NavList links={staticLinks} pathname={null} />}>
+              <DesktopNav />
+            </Suspense>
+          </nav>
+          <div className="flex shrink-0 items-center gap-1 pr-3">
+            <Link href="/track-order" className="hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-ocean-deep hover:bg-shallow lg:flex">
+              <PackageSearch className="size-4 text-ocean" /> Track Order
+            </Link>
+            <Link href="/contact" className="rounded-full bg-ocean px-4 py-1.5 font-bangla text-sm font-semibold text-white transition-colors hover:bg-ocean-deep">
+              ফ্রি কোটেশন
+            </Link>
+          </div>
+        </div>
+      </div>
+      <div className="waterline" aria-hidden="true" />
     </header>
   );
 }

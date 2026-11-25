@@ -42,7 +42,9 @@ Admin panel: http://localhost:3001/admin (login from `ADMIN_EMAIL` / `ADMIN_PASS
 
 - `src/config/site.ts` — phone numbers, services, page text
 - `src/app/(shop)` — public website (home, products, checkout, order confirmation, track order, about, contact/quote form, policy pages)
-- `src/app/admin` — admin panel (dashboard, orders + manual orders + CSV export, customers, inquiries, products, categories, team/staff, settings)
+- `src/app/admin` — admin panel (dashboard, order overview, orders + manual orders + CSV export, customers, inquiries, products, categories, pages & photos, team/staff, settings)
+- `src/components/shop/home/` — home page sections; `src/components/admin/overview/` + `src/lib/overview/` — Order Overview
+- `src/config/default-pages.ts` — built-in policy page text (Admin → Pages & Photos overrides it); `src/config/home-gallery.ts` — home photo slots; `src/config/social.ts` — social networks
 - `src/app/api/steadfast/webhook` — Steadfast status webhook (auto-updates delivered/returned orders)
 - `src/lib/steadfast.ts` — Steadfast Courier API
 - `src/lib/ai/` + `src/app/api/chat` + `src/components/shop/chat/` — AI chat assistant (DeepSeek key from Admin → Integrations)
@@ -50,3 +52,9 @@ Admin panel: http://localhost:3001/admin (login from `ADMIN_EMAIL` / `ADMIN_PASS
 - `prisma/schema.prisma` — database tables; `prisma/data/` — catalog snapshot and images
 
 Deployment: see [DEPLOY.md](DEPLOY.md).
+
+## Images
+
+- `public/images/`: section photos from [Pexels](https://www.pexels.com/license/) (free for commercial use, no attribution needed). Admin → Pages & Photos can replace the home page photos with real project photos.
+- Product photos are uploaded from Admin → Products.
+- FAQs: `src/config/faqs.ts` (delivery charges in answers come from Admin → Settings).

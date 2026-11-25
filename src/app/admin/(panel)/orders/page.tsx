@@ -1,22 +1,14 @@
 import type { Metadata } from "next";
-import Form from "next/form";
 import Link from "next/link";
-import { Download, Plus, Search } from "lucide-react";
+import { Download, Plus } from "lucide-react";
+import { OrderFilterBar, StatusTabs } from "@/components/admin/orders-filters";
 import { OrdersTable } from "@/components/admin/orders-table";
-import {
-  Card,
-  ORDER_SOURCES,
-  ORDER_STATUSES,
-  PageHeader,
-  SOURCE_LABEL,
-  STATUS_LABEL,
-  inputClass,
-} from "@/components/admin/ui";
+import { PageHeader } from "@/components/admin/ui";
 import { buttonVariants } from "@/components/ui/button";
 import { requirePermissionPage } from "@/lib/auth";
+import { riskByPhone } from "@/lib/customers";
 import { prisma } from "@/lib/db";
 import {
-  dhakaDaysAgo,
   orderFilterQuery,
   orderWhere,
   parseOrderFilters,
@@ -50,8 +42,9 @@ export default async function OrdersPage(props: PageProps<"/admin/orders">) {
     orderBy: { createdAt: "desc" },
     skip: (page - 1) * PAGE_SIZE,
     take: PAGE_SIZE,
-    include: { _count: { select: { items: true } } },
+    include: { _count: { select: { items: true } }, items: { select: { productName: true }, take: 1, orderBy: { id: "asc" } } },
   });
+  const risks = await riskByPhone(orders.map((o) => o.phone));
   const countBy = Object.fromEntries(counts.map((c) => [c.status, c._count]));
   const allCount = counts.reduce((n, c) => n + c._count, 0);
 
@@ -60,15 +53,7 @@ export default async function OrdersPage(props: PageProps<"/admin/orders">) {
     return qs ? `/admin/orders?${qs}` : "/admin/orders";
   };
   const exportQs = orderFilterQuery(filters);
-  const hasFilters = !!(filters.q || filters.courier || filters.source || filters.from || filters.to);
 
-  const today = dhakaDaysAgo(0);
-  const presets = [
-    { label: "আজ", from: today, to: today },
-    { label: "গতকাল", from: dhakaDaysAgo(1), to: dhakaDaysAgo(1) },
-    { label: "৭ দিন", from: dhakaDaysAgo(6), to: today },
-    { label: "৩০ দিন", from: dhakaDaysAgo(29), to: today },
-  ];
 
   return (
     <>
@@ -90,88 +75,8 @@ export default async function OrdersPage(props: PageProps<"/admin/orders">) {
         }
       />
 
-      <div className="-mx-4 mb-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-        <div className="flex w-max gap-1 rounded-lg border bg-card p-1">
-          <Link
-            href={href({ status: undefined, page: 1 })}
-            className={cn("rounded-md px-3 py-1.5 text-sm font-semibold", !filters.status ? "bg-ocean text-white" : "hover:bg-muted")}
-          >
-            All <span className="opacity-70">({allCount})</span>
-          </Link>
-          {ORDER_STATUSES.map((s) => (
-            <Link
-              key={s}
-              href={href({ status: s, page: 1 })}
-              className={cn(
-                "rounded-md px-3 py-1.5 text-sm font-semibold whitespace-nowrap",
-                filters.status === s ? "bg-ocean text-white" : "hover:bg-muted",
-              )}
-            >
-              {STATUS_LABEL[s]} <span className="opacity-70">({countBy[s] ?? 0})</span>
-            </Link>
-          ))}
-        </div>
-      </div>
-
-      <Card className="mb-4 space-y-3 p-3">
-        <Form action="/admin/orders" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end">
-          {filters.status && <input type="hidden" name="status" value={filters.status} />}
-          <div className="relative col-span-2 sm:min-w-56 sm:flex-1">
-            <Search className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
-            <input
-              name="q"
-              defaultValue={filters.q}
-              maxLength={100}
-              placeholder="Order no, phone, name, tracking code…"
-              aria-label="Search orders"
-              className={cn(inputClass, "pl-9")}
-            />
-          </div>
-          <select name="courier" defaultValue={filters.courier ?? ""} aria-label="Courier" className={cn(inputClass, "sm:w-auto")}>
-            <option value="">All courier</option>
-            <option value="not-sent">Not sent to courier</option>
-            <option value="sent">Sent to courier</option>
-          </select>
-          <select name="source" defaultValue={filters.source ?? ""} aria-label="Order source" className={cn(inputClass, "sm:w-auto")}>
-            <option value="">All sources</option>
-            {ORDER_SOURCES.map((s) => (
-              <option key={s} value={s}>{SOURCE_LABEL[s]}</option>
-            ))}
-          </select>
-          <label className="flex flex-col gap-1 text-xs font-semibold text-muted-foreground sm:flex-row sm:items-center">
-            From
-            <input type="date" name="from" defaultValue={filters.from} max={today} className={cn(inputClass, "sm:w-auto")} />
-          </label>
-          <label className="flex flex-col gap-1 text-xs font-semibold text-muted-foreground sm:flex-row sm:items-center">
-            To
-            <input type="date" name="to" defaultValue={filters.to} max={today} className={cn(inputClass, "sm:w-auto")} />
-          </label>
-          <button className="col-span-2 h-10 rounded-md bg-ocean px-4 text-sm font-semibold text-white hover:bg-ocean-deep sm:h-9">Filter</button>
-          {hasFilters && (
-            <Link href={filters.status ? `/admin/orders?status=${filters.status}` : "/admin/orders"} className="col-span-2 self-center text-center text-sm font-semibold text-ocean hover:underline">
-              Clear
-            </Link>
-          )}
-        </Form>
-        <div className="flex flex-wrap items-center gap-1.5 text-sm">
-          <span className="font-bangla text-xs text-muted-foreground">তারিখ:</span>
-          {presets.map((p) => {
-            const active = filters.from === p.from && filters.to === p.to;
-            return (
-              <Link
-                key={p.label}
-                href={href({ from: p.from, to: p.to, page: 1 })}
-                className={cn(
-                  "rounded-full border px-3 py-0.5 font-bangla font-semibold",
-                  active ? "border-ocean bg-ocean text-white" : "bg-card hover:border-ocean",
-                )}
-              >
-                {p.label}
-              </Link>
-            );
-          })}
-        </div>
-      </Card>
+      <StatusTabs filters={filters} href={href} countBy={countBy} allCount={allCount} />
+      <OrderFilterBar filters={filters} href={href} />
 
       <OrdersTable
         steadfastReady={await steadfastReady()}
@@ -191,6 +96,12 @@ export default async function OrdersPage(props: PageProps<"/admin/orders">) {
           courierStatus: o.courierStatus,
           courierError: o.courierError,
           createdAt: o.createdAt.toISOString(),
+          consignmentId: o.consignmentId,
+          address: [o.address, o.areaName, o.zoneName, o.cityName].filter(Boolean).join(", "),
+          items: (o.items[0]?.productName ?? "—") + (o._count.items > 1 ? ` +${o._count.items - 1} more` : ""),
+          risk: risks.get(o.phone) ?? { level: "new", score: null },
+          paymentMethod: o.paymentMethod,
+          bkashTrxId: o.bkashTrxId,
         }))}
       />
 

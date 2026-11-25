@@ -83,11 +83,29 @@ export default async function OrderDetailPage(props: PageProps<"/admin/orders/[i
             <dl className="space-y-1.5 border-t bg-muted/30 p-4 text-sm">
               <div className="flex justify-between"><dt>Subtotal</dt><dd>{formatPrice(order.subtotal)}</dd></div>
               {order.discount > 0 && (
-                <div className="flex justify-between text-emerald-700"><dt>Discount</dt><dd>−{formatPrice(order.discount)}</dd></div>
+                <div className="flex justify-between text-emerald-700">
+                  <dt>Discount{order.couponCode ? ` (কুপন ${order.couponCode})` : ""}</dt>
+                  <dd>−{formatPrice(order.discount)}</dd>
+                </div>
               )}
               <div className="flex justify-between"><dt>Delivery</dt><dd>{formatPrice(order.deliveryFee)}</dd></div>
-              <div className="flex justify-between text-base font-extrabold"><dt>Total (COD)</dt><dd>{formatPrice(order.total)}</dd></div>
+              <div className="flex justify-between text-base font-extrabold">
+                <dt>Total ({order.paymentMethod === "BKASH" ? "bKash" : "COD"})</dt>
+                <dd>{formatPrice(order.total)}</dd>
+              </div>
             </dl>
+            {order.paymentMethod === "BKASH" && (
+              <div className="border-t bg-[#e2136e]/5 p-4 text-sm">
+                <p className="font-semibold">bKash Send Money</p>
+                <p className="mt-0.5">
+                  পাঠানো নম্বর: <a href={`tel:${order.bkashSender}`} className="font-mono font-semibold hover:underline">{order.bkashSender}</a>
+                </p>
+                <p>
+                  TrxID: <span className="font-mono font-semibold select-all">{order.bkashTrxId}</span>
+                </p>
+                <p className="mt-1 font-bangla text-xs text-muted-foreground">bKash অ্যাপে TrxID ও টাকার পরিমাণ মিলিয়ে তারপর অর্ডার কনফার্ম করুন।</p>
+              </div>
+            )}
           </Card>
 
           <OrderEditor

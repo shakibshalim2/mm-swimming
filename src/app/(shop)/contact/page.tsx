@@ -3,10 +3,12 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Clock, Mail, MapPin, Phone } from "lucide-react";
 import { ContactForm } from "@/components/shop/contact-form";
-import { FacebookIcon, WhatsAppIcon } from "@/components/shop/icons";
+import { WhatsAppIcon } from "@/components/shop/icons";
 import { PageHero } from "@/components/shop/page-hero";
+import { SocialLinks } from "@/components/shop/social-links";
 import { services, site, whatsappLink } from "@/config/site";
 import { getSettings } from "@/lib/catalog";
+import { PageFaq } from "@/components/shop/faq/faq-section";
 
 export const metadata: Metadata = {
   title: "Contact Us",
@@ -21,7 +23,6 @@ async function SettingsContacts() {
   await connection();
   const s = await getSettings();
   const email = s.contactEmail || site.email;
-  const facebook = s.facebookUrl || site.facebookUrl;
   return (
     <>
       {email && (
@@ -30,15 +31,6 @@ async function SettingsContacts() {
           <span className="min-w-0">
             <span className="block text-xs font-semibold text-muted-foreground">Email</span>
             <span className="block font-bold break-all text-ocean-deep">{email}</span>
-          </span>
-        </a>
-      )}
-      {facebook && (
-        <a href={facebook} target="_blank" rel="noopener noreferrer" className={card}>
-          <span className={iconWrap}><FacebookIcon className="size-5" /></span>
-          <span>
-            <span className="block text-xs font-semibold text-muted-foreground">Facebook</span>
-            <span className="block font-bold text-ocean-deep">মেসেজ দিন</span>
           </span>
         </a>
       )}
@@ -88,9 +80,15 @@ export default function ContactPage() {
               <span className="block text-xs text-muted-foreground">WhatsApp-এ যেকোনো সময় মেসেজ দিতে পারেন</span>
             </span>
           </div>
+          <Suspense fallback={null}>
+            <SocialLinks title="সোশ্যাল মিডিয়ায় আমরা" className="pt-2" />
+          </Suspense>
         </div>
         <ContactForm services={services.map((s) => ({ value: s.title, label: `${s.titleBn} (${s.title})` }))} />
       </div>
+      <Suspense fallback={null}>
+        <PageFaq ids={["contact","construction"]} />
+      </Suspense>
     </>
   );
 }

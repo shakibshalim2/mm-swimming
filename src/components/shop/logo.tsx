@@ -31,10 +31,10 @@ export function Logo({ className, inverted = false }: { className?: string; inve
         />
       </svg>
       <span className="leading-none">
-        <span className={cn("block text-lg font-extrabold tracking-tight", inverted ? "text-white" : "text-ocean-deep")}>
+        <span className={cn("font-display block text-xl font-bold", inverted ? "text-white" : "text-ocean-deep")}>
           MM Swimming
         </span>
-        <span className={cn("block text-[0.65rem] font-semibold tracking-[0.18em] uppercase", inverted ? "text-aqua" : "text-ocean")}>
+        <span className={cn("mt-0.5 block text-[0.68rem] font-semibold tracking-[0.12em] uppercase", inverted ? "text-aqua" : "text-ocean")}>
           Pool Engineering
         </span>
       </span>

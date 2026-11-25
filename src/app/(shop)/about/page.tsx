@@ -1,11 +1,14 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, Building2, Cpu, Headset, ShieldCheck, Users } from "lucide-react";
+import { BadgeCheck, Building2, Cpu, Headset, ShieldCheck, Users } from "lucide-react";
 import { PageHero } from "@/components/shop/page-hero";
 import { ServiceIcon } from "@/components/shop/service-icon";
 import { buttonVariants } from "@/components/ui/button";
 import { clientTypes, highlights, services, site } from "@/config/site";
 import { cn } from "@/lib/utils";
+import { PageFaq } from "@/components/shop/faq/faq-section";
 
 export const metadata: Metadata = {
   title: "About Us",
@@ -29,8 +32,7 @@ export default function AboutPage() {
 
       <section className="mx-auto grid max-w-7xl gap-10 px-4 py-14 md:py-20 lg:grid-cols-[1.2fr_1fr] lg:items-center">
         <div className="font-bangla">
-          <p className="text-sm font-bold tracking-widest text-ocean uppercase">{site.name}</p>
-          <h2 className="mt-2 text-2xl font-bold text-ocean-deep md:text-3xl">পানি নিয়ে সব কাজ, এক জায়গায়</h2>
+          <h2 className="font-display text-3xl font-bold text-ocean-deep md:text-4xl">পানি নিয়ে সব কাজ, এক জায়গায়</h2>
           <div className="mt-4 space-y-4 leading-relaxed text-foreground/85">
             <p>
               {site.name} একটি ওয়াটার ও পুল ইঞ্জিনিয়ারিং প্রতিষ্ঠান। আমরা সুইমিং পুল ও ওয়েভ পুল ডিজাইন ও নির্মাণ, ডেকোরেটিভ ফোয়ারা,
@@ -65,13 +67,25 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section className="border-y bg-secondary/50">
+      <div className="mx-auto max-w-7xl px-4 pb-14 md:pb-20">
+        <div className="relative aspect-[4/3] overflow-hidden rounded-2xl sm:aspect-[21/9]">
+          <Image
+            src="/images/pool-resort.webp"
+            alt="রিসোর্টের সুইমিং পুল"
+            fill
+            sizes="(max-width: 1280px) 100vw, 1280px"
+            className="object-cover object-[center_70%]"
+          />
+        </div>
+      </div>
+
+      <section className="bg-shallow">
         <div className="mx-auto max-w-7xl px-4 py-14 md:py-16">
-          <h2 className="text-center font-bangla text-2xl font-bold text-ocean-deep md:text-3xl">আমরা যেভাবে কাজ করি</h2>
+          <h2 className="text-center font-display text-3xl font-bold text-ocean-deep md:text-4xl">আমরা যেভাবে কাজ করি</h2>
           <ol className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {steps.map((s, i) => (
-              <li key={s.title} className="relative rounded-lg border bg-card p-5">
-                <span className="text-3xl font-extrabold text-ocean/25">0{i + 1}</span>
+              <li key={s.title} className="relative rounded-xl bg-white p-5">
+                <span className="font-display text-4xl font-bold text-aqua">{i + 1}</span>
                 <h3 className="mt-1 font-bangla text-lg font-bold text-ocean-deep">{s.title}</h3>
                 <p className="mt-1 font-bangla text-sm text-muted-foreground">{s.text}</p>
               </li>
@@ -81,16 +95,16 @@ export default function AboutPage() {
       </section>
 
       <section className="mx-auto max-w-7xl px-4 py-14 md:py-20">
-        <h2 className="text-center font-bangla text-2xl font-bold text-ocean-deep md:text-3xl">আমাদের সেবাসমূহ</h2>
-        <ul className="mt-10 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <h2 className="text-center font-display text-3xl font-bold text-ocean-deep md:text-4xl">আমাদের সেবাসমূহ</h2>
+        <ul className="mt-10 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
           {services.map((s) => (
-            <li key={s.title} className="flex items-start gap-3 rounded-md border bg-card p-4">
+            <li key={s.title} className="flex items-start gap-3 rounded-xl bg-white p-4 shadow-[0_0_0_1px_var(--border)]">
               <span className="grid size-10 shrink-0 place-items-center rounded-md bg-secondary text-ocean">
                 <ServiceIcon name={s.icon} className="size-5" />
               </span>
               <span>
-                <span className="block text-sm font-bold text-ocean-deep">{s.title}</span>
-                <span className="block font-bangla text-xs text-ocean">{s.titleBn}</span>
+                <span className="block font-semibold text-ocean-deep">{s.titleBn}</span>
+                <span className="block text-xs text-muted-foreground">{s.title}</span>
               </span>
             </li>
           ))}
@@ -100,10 +114,13 @@ export default function AboutPage() {
             <BadgeCheck /> ফ্রি কোটেশন নিন
           </Link>
           <Link href="/products" className={cn(buttonVariants({ size: "lg", variant: "outline" }), "h-11 px-6 font-bold")}>
-            প্রোডাক্ট দেখুন <ArrowRight />
+            প্রোডাক্ট দেখুন
           </Link>
         </div>
       </section>
+      <Suspense fallback={null}>
+        <PageFaq ids={["construction","contact"]} />
+      </Suspense>
     </>
   );
 }

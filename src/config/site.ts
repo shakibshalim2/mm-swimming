@@ -10,7 +10,8 @@ export const site = {
     "রিসোর্ট, হোটেল, ক্লাব, বাসা-বাড়ি ও কমার্শিয়াল প্রজেক্টের জন্য সম্পূর্ণ ওয়াটার ও পুল সলিউশন।",
   seoDescription:
     "MM Swimming Pool Engineering - Swimming Pool Design & Construction, Wave Pool, Water Fountain, Pool Chemicals, Water Purifier, WTP/RO Plant, Waterproofing and pool equipment in Bangladesh.",
-  url: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3001",
+  // Live address. Set NEXT_PUBLIC_SITE_URL when the real domain is ready (the Render demo URL is the fallback).
+  url: process.env.NEXT_PUBLIC_SITE_URL || "https://mm-swimming.onrender.com",
 
   // Contact
   phone: "01345-962009",
@@ -20,6 +21,25 @@ export const site = {
   email: "",
   address: "Bangladesh",
   facebookUrl: "",
+
+  keywords: [
+    "swimming pool Bangladesh",
+    "swimming pool construction",
+    "pool equipment",
+    "pool accessories",
+    "pool chemicals",
+    "wave pool",
+    "water fountain",
+    "water purifier",
+    "WTP plant",
+    "RO plant",
+    "waterproofing",
+    "সুইমিং পুল",
+    "সুইমিং পুল নির্মাণ",
+    "পুল কেমিক্যাল",
+    "ফোয়ারা",
+    "ওয়াটার পিউরিফায়ার",
+  ],
 
   orderNotice: "কল বা WhatsApp করে যেকোনো প্রোডাক্ট অর্ডার করুন",
 } as const;

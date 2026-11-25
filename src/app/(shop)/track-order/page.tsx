@@ -1,7 +1,9 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageHero } from "@/components/shop/page-hero";
 import { TrackOrderForm } from "@/components/shop/track-order-form";
 import { site } from "@/config/site";
+import { PageFaq } from "@/components/shop/faq/faq-section";
 
 export const metadata: Metadata = {
   title: "Track Order",
@@ -20,6 +22,9 @@ export default function TrackOrderPage() {
       <div className="mx-auto max-w-3xl px-4 py-10 md:py-14">
         <TrackOrderForm />
       </div>
+      <Suspense fallback={null}>
+        <PageFaq ids={["delivery","returns"]} />
+      </Suspense>
     </>
   );
 }

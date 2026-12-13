@@ -3,6 +3,138 @@
 The site runs in Docker on the VPS: PostgreSQL, a one-time migration job and the Next.js app.
 Nginx on the VPS handles HTTPS and serves product images straight from disk.
 
+> **Server already running Webuzo with other websites?** Follow
+> [Webuzo VPS shared with other sites](#webuzo-vps-shared-with-other-sites) instead of steps 1 and 4.
+> Steps 1 and 4 install Nginx and turn on the `ufw` firewall, which would take the other sites and the
+> Webuzo panel offline.
+
+## Webuzo VPS shared with other sites
+
+Live address: **https://mmswimmingpool.com** on the Webuzo VPS (162.0.214.233), next to
+waterfiltermistry.com and moyon.me. Webuzo keeps serving ports 80/443 for every site. Docker runs
+this app and its own PostgreSQL. Webuzo's web server sends mmswimmingpool.com to the app on a local
+port. Nothing of the other sites is changed.
+
+**Never do on this server:** `apt install nginx`, `ufw enable`, `apt upgrade`, editing the other
+sites' folders or vhosts, or publishing the database port.
+
+### A. Before anything: backup
+Webuzo → Backup: take a full backup of the `waterfilter` user (files + databases) and download it.
+
+### B. DNS (Namecheap)
+Domain List → mmswimmingpool.com → Manage → Advanced DNS. Remove the parking records, then add:
+
+| Type | Host | Value |
+| --- | --- | --- |
+| A Record | `@` | `162.0.214.233` |
+| A Record | `www` | `162.0.214.233` |
+
+Wait until `ping mmswimmingpool.com` shows 162.0.214.233 (minutes to a few hours).
+
+### C. Add the domain and SSL in Webuzo
+1. Webuzo → Domain → Add Domain: `mmswimmingpool.com`, type Addon, with a new empty document root
+   (e.g. `public_html/mmswimmingpool.com`). Don't pick a folder of the other sites.
+2. Webuzo → SSL → Let's Encrypt: issue a certificate for `mmswimmingpool.com` and `www.mmswimmingpool.com`.
+
+### D. Install Docker and start the app (SSH as root)
+```bash
+ssh root@162.0.214.233
+
+# Checks: which web server Webuzo uses, free RAM/disk, and that the chosen port is free
+ls /usr/local/apps/                      # apache2 / nginx / openlitespeed ...
+free -h && df -h /
+ss -ltnp | grep ':3010 ' || echo "3010 free"
+
+docker -v || curl -fsSL https://get.docker.com | sh
+
+# Code lives outside the Webuzo user's home so the panel never touches it.
+# The repo is private: add a read-only deploy key (GitHub → repo → Settings → Deploy keys) first.
+cd /opt && git clone git@github.com:shakibshalim2/mm-swimming.git mm-swimming && cd mm-swimming
+cp .env.example .env.production && nano .env.production && chmod 600 .env.production
+```
+
+`.env.production` values:
+
+| Variable | Value |
+| --- | --- |
+| `NEXT_PUBLIC_SITE_URL` | `https://mmswimmingpool.com` |
+| `APP_PORT` | `3010` (any free port; only reachable from the server itself) |
+| `POSTGRES_USER` / `POSTGRES_DB` | `mmswim` |
+| `POSTGRES_PASSWORD` | `openssl rand -hex 24` |
+| `AUTH_SECRET` | `openssl rand -base64 48` |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | real email, strong password |
+| `UPLOAD_DIR` | `/app/storage/uploads` |
+
+Don't copy any value from the local `.env`.
+
+```bash
+mkdir -p storage/uploads && chown -R 1001:1001 storage
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+docker compose -f docker-compose.prod.yml logs -f app      # wait for "Ready", then Ctrl+C
+curl -sI http://127.0.0.1:3010 | head -1                   # HTTP/1.1 200 OK
+```
+
+### E. Send mmswimmingpool.com to the app
+Webuzo includes `/var/webuzo-data/<web server>/custom/domains/<domain>.conf` in that domain's
+HTTP and HTTPS vhosts ([Webuzo docs](https://webuzo.com/docs/developers/custom-virtualhost-config)).
+Only this domain's file is created; the other sites are not touched.
+
+**Apache, or Nginx + Apache** (Webuzo's Nginx proxy mode reads the Apache file):
+```bash
+mkdir -p /var/webuzo-data/apache2/custom/domains
+cat > /var/webuzo-data/apache2/custom/domains/mmswimmingpool.com.conf <<'EOF'
+ProxyPreserveHost On
+ProxyTimeout 120
+# Let's Encrypt renewals keep using the document root
+ProxyPass /.well-known/acme-challenge/ !
+ProxyPass / http://127.0.0.1:3010/
+ProxyPassReverse / http://127.0.0.1:3010/
+RequestHeader set X-Forwarded-Proto expr=%{REQUEST_SCHEME}
+LimitRequestBody 67108864
+EOF
+```
+Do the same with the `www.mmswimmingpool.com.conf` file name if `www` is a separate vhost.
+
+**OpenLiteSpeed:**
+```bash
+mkdir -p /var/webuzo-data/openlitespeed/custom/domains
+cat > /var/webuzo-data/openlitespeed/custom/domains/mmswimmingpool.com.conf <<'EOF'
+extprocessor mmswim {
+  type                    proxy
+  address                 127.0.0.1:3010
+  maxConns                100
+  initTimeout             60
+  retryTimeout            0
+  respBuffer              0
+}
+context / {
+  type                    proxy
+  handler                 mmswim
+  addDefaultCharset       off
+}
+EOF
+```
+
+Then restart the web server from Webuzo Admin → Services (or the server's restart command),
+and open https://mmswimmingpool.com. If the site gives an error, delete the file you created and
+restart again; the other sites stay as they were.
+
+Domain-level redirect: in Webuzo, redirect `www.mmswimmingpool.com` → `https://mmswimmingpool.com`
+and force HTTPS for this domain only.
+
+### F. After it is live
+1. Log in at https://mmswimmingpool.com/admin, change the admin password.
+2. Admin → Integrations: SMS, Steadfast and DeepSeek keys, then **Test** each.
+3. Place one real order with your own number: SMS, admin order, courier booking.
+4. Google: section 7 below (Search Console, sitemap).
+5. Daily DB backup: Webuzo → Cron Job (as root) with the `pg_dump` command from **Backups** below,
+   run from `/opt/mm-swimming`.
+
+If the server uses the CSF firewall, run `systemctl restart docker` after any CSF restart (CSF clears
+Docker's network rules).
+
+**Update the site later:** `cd /opt/mm-swimming && git pull && docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build`
+
 ## 1. Prepare the server (once)
 
 ```bash

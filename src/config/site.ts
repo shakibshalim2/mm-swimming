@@ -10,8 +10,8 @@ export const site = {
     "রিসোর্ট, হোটেল, ক্লাব, বাসা-বাড়ি ও কমার্শিয়াল প্রজেক্টের জন্য সম্পূর্ণ ওয়াটার ও পুল সলিউশন।",
   seoDescription:
     "MM Swimming Pool Engineering - Swimming Pool Design & Construction, Wave Pool, Water Fountain, Pool Chemicals, Water Purifier, WTP/RO Plant, Waterproofing and pool equipment in Bangladesh.",
-  // Live address. Set NEXT_PUBLIC_SITE_URL when the real domain is ready (the Render demo URL is the fallback).
-  url: process.env.NEXT_PUBLIC_SITE_URL || "https://mm-swimming.onrender.com",
+  // Live address. NEXT_PUBLIC_SITE_URL overrides it (e.g. the Render demo URL).
+  url: process.env.NEXT_PUBLIC_SITE_URL || "https://mmswimmingpool.com",
 
   // Contact
   phone: "01345-962009",

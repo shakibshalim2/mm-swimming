@@ -51,7 +51,7 @@ services:
       - ./storage/uploads:/app/storage/uploads
     ports:
       # Only Nginx on the same server can reach the app
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
     depends_on:
       db:
         condition: service_healthy

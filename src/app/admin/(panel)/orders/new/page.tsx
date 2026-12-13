@@ -3,14 +3,20 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { ManualOrderForm } from "@/components/admin/manual-order-form";
 import { PageHeader } from "@/components/admin/ui";
+import { makeT } from "@/lib/admin-i18n";
+import { getAdminLang } from "@/lib/admin-lang";
 import { requirePermissionPage } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { effectivePrice } from "@/lib/format";
 
+// Reads the login session on every request, so navigations here are not instant
+export const instant = false;
+
 export const metadata: Metadata = { title: "New order" };
 
 export default async function NewOrderPage() {
-  await requirePermissionPage("orders");
+  const [, lang] = await Promise.all([requirePermissionPage("orders"), getAdminLang()]);
+  const t = makeT(lang);
   const [cities, products, settings] = await Promise.all([
     prisma.city.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, insideDhaka: true } }),
     prisma.product.findMany({
@@ -36,9 +42,9 @@ export default async function NewOrderPage() {
   return (
     <>
       <Link href="/admin/orders" className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-ocean hover:underline">
-        <ArrowLeft className="size-4" /> Orders
+        <ArrowLeft className="size-4" /> {t("Orders", "অর্ডার")}
       </Link>
-      <PageHeader title="New order" description="ফোন, WhatsApp বা Facebook-এ পাওয়া অর্ডার এখানে তুলুন" />
+      <PageHeader title={t("New order", "নতুন অর্ডার")} description={t("Add an order that came by phone, WhatsApp or Facebook", "ফোন, WhatsApp বা Facebook-এ পাওয়া অর্ডার এখানে তুলুন")} />
       <ManualOrderForm
         cities={cities}
         fees={{ inside: settings?.deliveryFeeInsideDhaka ?? 80, outside: settings?.deliveryFeeOutsideDhaka ?? 150 }}

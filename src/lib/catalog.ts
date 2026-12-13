@@ -1,4 +1,5 @@
 import "server-only";
+import { site } from "@/config/site";
 import { cacheLife, cacheTag } from "next/cache";
 import { prisma } from "@/lib/db";
 import { effectivePrice } from "@/lib/format";
@@ -223,6 +224,9 @@ export type ProductDetail = {
   stock: number;
   images: string[];
   videoUrl: string | null;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  datasheetUrl: string | null;
   sold: number;
   reviewCount: number;
   rating: number | null;
@@ -256,6 +260,9 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
     ...stats,
     stock: p.stock,
     videoUrl: p.videoUrl,
+    seoTitle: p.seoTitle,
+    seoDescription: p.seoDescription,
+    datasheetUrl: p.datasheetUrl,
     id: p.id,
     slug: p.slug,
     sku: p.sku,
@@ -311,6 +318,13 @@ export type PublicSettings = {
   officeAddress: string | null;
   /** AI chat bubble: a DeepSeek key is saved and the admin switched it on. */
   aiChat: boolean;
+  /** Help/chat bubble on the website at all (Admin → Website chat) */
+  chatEnabled: boolean;
+  chatGreeting: string | null;
+  /** WhatsApp number for the chat bubble, digits with 880… */
+  chatWhatsapp: string;
+  /** Extra facts for the AI assistant */
+  chatExtraInfo: string | null;
   /** Social media links the admin switched on (Admin → Settings). */
   socials: SocialLink[];
   /** Checkout: personal bKash Send Money next to cash on delivery */
@@ -337,6 +351,10 @@ export async function getSettings(): Promise<PublicSettings> {
     facebookUrl: s?.facebookUrl ?? null,
     officeAddress: s?.officeAddress ?? null,
     aiChat: !!s?.aiEnabled && !!s?.deepseekApiKeyEnc,
+    chatEnabled: s?.chatEnabled ?? true,
+    chatGreeting: s?.chatGreeting || null,
+    chatWhatsapp: s?.chatWhatsapp || site.whatsappNumber,
+    chatExtraInfo: s?.chatExtraInfo || null,
     socials: parseSocialLinks(s?.socialLinks, s?.facebookUrl).filter((l) => l.enabled && isPlatformUrl(l.platform, l.url)),
     bkashEnabled: !!s?.bkashEnabled && !!s?.bkashNumber,
     bkashNumber: s?.bkashNumber ?? null,

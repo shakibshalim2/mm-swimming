@@ -13,11 +13,12 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { useT } from "./prefs";
 
 export function ConfirmButton({
   title,
   description,
-  confirmLabel = "Delete",
+  confirmLabel,
   onConfirm,
   disabled,
   children,
@@ -34,6 +35,7 @@ export function ConfirmButton({
   size?: "sm" | "default" | "lg";
 }) {
   const [open, setOpen] = useState(false);
+  const t = useT();
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger render={<Button variant={variant} size={size} disabled={disabled} />}>
@@ -45,7 +47,7 @@ export function ConfirmButton({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{t("Cancel", "বাতিল")}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             onClick={() => {
@@ -53,7 +55,7 @@ export function ConfirmButton({
               onConfirm();
             }}
           >
-            {confirmLabel}
+            {confirmLabel ?? t("Delete", "ডিলিট")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

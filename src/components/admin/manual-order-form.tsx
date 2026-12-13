@@ -10,6 +10,7 @@ import { useLocationOptions } from "@/components/shop/checkout-form";
 import { Button } from "@/components/ui/button";
 import { formatPrice, normalizeBdPhone } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useT } from "./prefs";
 import { Card, ORDER_SOURCES, SOURCE_LABEL, inputClass, labelClass } from "./ui";
 
 type ProductOption = {
@@ -61,6 +62,7 @@ export function ManualOrderForm({
   const [feeOverride, setFeeOverride] = useState<number | null>(null);
   const [discount, setDiscount] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const t = useT();
 
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -105,14 +107,14 @@ export function ManualOrderForm({
 
   const validate = () => {
     const e: Record<string, string> = {};
-    if (form.customerName.trim().length < 2) e.customerName = "কাস্টমারের নাম লিখুন";
-    if (!normalizeBdPhone(form.phone)) e.phone = "সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)";
-    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = "সঠিক ইমেইল দিন";
-    if (!form.cityId) e.cityId = "জেলা/শহর নির্বাচন করুন";
-    if (!form.zoneId) e.zoneId = "থানা/জোন নির্বাচন করুন";
-    if (form.address.trim().length < 3) e.address = "ঠিকানা লিখুন";
-    if (lines.length === 0) e.items = "কমপক্ষে একটি প্রোডাক্ট যোগ করুন";
-    if (discount > subtotal) e.discount = "ডিসকাউন্ট প্রোডাক্টের মোট দামের চেয়ে বেশি";
+    if (form.customerName.trim().length < 2) e.customerName = t("Enter the customer's name", "কাস্টমারের নাম লিখুন");
+    if (!normalizeBdPhone(form.phone)) e.phone = t("Enter a valid mobile number (01XXXXXXXXX)", "সঠিক মোবাইল নম্বর দিন (01XXXXXXXXX)");
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = t("Enter a valid email", "সঠিক ইমেইল দিন");
+    if (!form.cityId) e.cityId = t("Choose the district / city", "জেলা/শহর নির্বাচন করুন");
+    if (!form.zoneId) e.zoneId = t("Choose the thana / zone", "থানা/জোন নির্বাচন করুন");
+    if (form.address.trim().length < 3) e.address = t("Enter the address", "ঠিকানা লিখুন");
+    if (lines.length === 0) e.items = t("Add at least one product", "কমপক্ষে একটি প্রোডাক্ট যোগ করুন");
+    if (discount > subtotal) e.discount = t("Discount is more than the products' total", "ডিসকাউন্ট প্রোডাক্টের মোট দামের চেয়ে বেশি");
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -120,7 +122,7 @@ export function ManualOrderForm({
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!validate()) {
-      toast.error("লাল চিহ্নিত ঘরগুলো ঠিক করুন");
+      toast.error(t("Fix the boxes marked in red", "লাল চিহ্নিত ঘরগুলো ঠিক করুন"));
       return;
     }
     startTransition(async () => {
@@ -141,7 +143,7 @@ export function ManualOrderForm({
         toast.success(result.message);
         router.push(`/admin/orders/${result.id}`);
       } catch {
-        toast.error("কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।");
+        toast.error(t("Something went wrong. Please try again.", "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।"));
       }
     });
   };
@@ -154,7 +156,7 @@ export function ManualOrderForm({
       <div className="space-y-6">
         {/* Products */}
         <Card className="p-4 md:p-5">
-          <h2 className="mb-3 font-bold text-ocean-deep">Products</h2>
+          <h2 className="mb-3 font-bold text-ocean-deep">{t("Products", "প্রোডাক্ট")}</h2>
           <div className="relative">
             <Search className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
             <input
@@ -167,8 +169,8 @@ export function ManualOrderForm({
                 }
               }}
               maxLength={100}
-              placeholder="প্রোডাক্টের নাম বা code লিখে খুঁজুন…"
-              aria-label="Search products"
+              placeholder={t("Search by product name or code…", "প্রোডাক্টের নাম বা code লিখে খুঁজুন…")}
+              aria-label={t("Search products", "প্রোডাক্ট খুঁজুন")}
               className={cn(inputClass, "pl-9")}
             />
             {matches.length > 0 && (
@@ -198,7 +200,7 @@ export function ManualOrderForm({
               </ul>
             )}
             {search.trim() && matches.length === 0 && (
-              <p className="mt-2 text-sm text-muted-foreground">কোনো প্রোডাক্ট পাওয়া যায়নি</p>
+              <p className="mt-2 text-sm text-muted-foreground">{t("No products found", "কোনো প্রোডাক্ট পাওয়া যায়নি")}</p>
             )}
           </div>
           {err("items")}
@@ -221,7 +223,7 @@ export function ManualOrderForm({
                             const v = p.variants.find((x) => x.id === Number(e.target.value));
                             if (v) updateLine(line.key, { variantId: v.id, unitPrice: v.price });
                           }}
-                          aria-label="Option"
+                          aria-label={t("Option", "অপশন")}
                           className={cn(inputClass, "mt-1 h-8 w-auto text-xs")}
                         >
                           {p.variants.map((v) => (
@@ -235,7 +237,7 @@ export function ManualOrderForm({
                     <div className="flex items-center rounded-md border">
                       <button
                         type="button"
-                        aria-label="Decrease quantity"
+                        aria-label={t("Decrease quantity", "পরিমাণ কমান")}
                         onClick={() => updateLine(line.key, { quantity: Math.max(1, line.quantity - 1) })}
                         className="grid size-8 place-items-center hover:bg-muted"
                       >
@@ -245,12 +247,12 @@ export function ManualOrderForm({
                         value={line.quantity}
                         onChange={(e) => updateLine(line.key, { quantity: Math.min(999, Math.max(1, toInt(e.target.value))) })}
                         inputMode="numeric"
-                        aria-label="Quantity"
+                        aria-label={t("Quantity", "পরিমাণ")}
                         className="h-8 w-10 border-x text-center text-sm outline-none"
                       />
                       <button
                         type="button"
-                        aria-label="Increase quantity"
+                        aria-label={t("Increase quantity", "পরিমাণ বাড়ান")}
                         onClick={() => updateLine(line.key, { quantity: Math.min(999, line.quantity + 1) })}
                         className="grid size-8 place-items-center hover:bg-muted"
                       >
@@ -264,14 +266,14 @@ export function ManualOrderForm({
                         min={0}
                         value={line.unitPrice}
                         onChange={(e) => updateLine(line.key, { unitPrice: Math.min(10_000_000, toInt(e.target.value)) })}
-                        aria-label="Unit price"
+                        aria-label={t("Unit price", "একক দাম")}
                         className={cn(inputClass, "h-8 w-24")}
                       />
                     </label>
                     <span className="w-24 text-right text-sm font-bold">{formatPrice(line.unitPrice * line.quantity)}</span>
                     <button
                       type="button"
-                      aria-label="Remove line"
+                      aria-label={t("Remove line", "লাইন সরান")}
                       onClick={() => setLines((ls) => ls.filter((l) => l.key !== line.key))}
                       className="rounded p-1.5 text-muted-foreground hover:bg-rose-50 hover:text-rose-600"
                     >
@@ -286,25 +288,25 @@ export function ManualOrderForm({
 
         {/* Customer */}
         <Card className="p-4 md:p-5">
-          <h2 className="mb-3 font-bold text-ocean-deep">Customer</h2>
+          <h2 className="mb-3 font-bold text-ocean-deep">{t("Customer", "কাস্টমার")}</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className={labelClass} htmlFor="m-name">Name *</label>
+              <label className={labelClass} htmlFor="m-name">{t("Name *", "নাম *")}</label>
               <input id="m-name" maxLength={100} value={form.customerName} onChange={(e) => set("customerName", e.target.value)} aria-invalid={!!errors.customerName} className={inputClass} />
               {err("customerName")}
             </div>
             <div>
-              <label className={labelClass} htmlFor="m-phone">Phone *</label>
+              <label className={labelClass} htmlFor="m-phone">{t("Phone *", "ফোন *")}</label>
               <input id="m-phone" type="tel" inputMode="tel" maxLength={30} placeholder="01XXXXXXXXX" value={form.phone} onChange={(e) => set("phone", e.target.value)} aria-invalid={!!errors.phone} className={inputClass} />
               {err("phone")}
             </div>
             <div className="sm:col-span-2">
-              <label className={labelClass} htmlFor="m-email">Email</label>
+              <label className={labelClass} htmlFor="m-email">{t("Email", "ইমেইল")}</label>
               <input id="m-email" type="email" maxLength={150} value={form.email} onChange={(e) => set("email", e.target.value)} aria-invalid={!!errors.email} className={inputClass} />
               {err("email")}
             </div>
             <div>
-              <label className={labelClass} htmlFor="m-city">City *</label>
+              <label className={labelClass} htmlFor="m-city">{t("District / city *", "জেলা / শহর *")}</label>
               <select
                 id="m-city"
                 value={form.cityId}
@@ -315,7 +317,7 @@ export function ManualOrderForm({
                 aria-invalid={!!errors.cityId}
                 className={inputClass}
               >
-                <option value="">নির্বাচন করুন</option>
+                <option value="">{t("Choose", "নির্বাচন করুন")}</option>
                 {sortedCities.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
@@ -323,7 +325,7 @@ export function ManualOrderForm({
               {err("cityId")}
             </div>
             <div>
-              <label className={labelClass} htmlFor="m-zone">Zone / Thana *</label>
+              <label className={labelClass} htmlFor="m-zone">{t("Thana / zone *", "থানা / জোন *")}</label>
               <select
                 id="m-zone"
                 value={form.zoneId}
@@ -335,7 +337,7 @@ export function ManualOrderForm({
                 aria-invalid={!!errors.zoneId}
                 className={inputClass}
               >
-                <option value="">{zones.loading ? "লোড হচ্ছে…" : "নির্বাচন করুন"}</option>
+                <option value="">{zones.loading ? t("Loading…", "লোড হচ্ছে…") : t("Choose", "নির্বাচন করুন")}</option>
                 {zones.options.map((z) => (
                   <option key={z.id} value={z.id}>{z.name}</option>
                 ))}
@@ -343,7 +345,7 @@ export function ManualOrderForm({
               {err("zoneId")}
             </div>
             <div>
-              <label className={labelClass} htmlFor="m-area">Area</label>
+              <label className={labelClass} htmlFor="m-area">{t("Area", "এলাকা")}</label>
               <select
                 id="m-area"
                 value={form.areaId}
@@ -351,19 +353,19 @@ export function ManualOrderForm({
                 onChange={(e) => set("areaId", e.target.value)}
                 className={inputClass}
               >
-                <option value="">{areas.loading ? "লোড হচ্ছে…" : "নির্বাচন করুন (ঐচ্ছিক)"}</option>
+                <option value="">{areas.loading ? t("Loading…", "লোড হচ্ছে…") : t("Choose (optional)", "নির্বাচন করুন (ঐচ্ছিক)")}</option>
                 {areas.options.map((a) => (
                   <option key={a.id} value={a.id}>{a.name}</option>
                 ))}
               </select>
             </div>
             <div className="sm:col-span-2">
-              <label className={labelClass} htmlFor="m-address">Address *</label>
+              <label className={labelClass} htmlFor="m-address">{t("Address *", "ঠিকানা *")}</label>
               <textarea id="m-address" rows={2} maxLength={200} value={form.address} onChange={(e) => set("address", e.target.value)} aria-invalid={!!errors.address} className={cn(inputClass, "h-auto py-2")} />
               {err("address")}
             </div>
             <div className="sm:col-span-2">
-              <label className={labelClass} htmlFor="m-note">Customer note</label>
+              <label className={labelClass} htmlFor="m-note">{t("Customer note", "কাস্টমারের নোট")}</label>
               <textarea id="m-note" rows={2} maxLength={500} value={form.note} onChange={(e) => set("note", e.target.value)} className={cn(inputClass, "h-auto py-2")} />
             </div>
           </div>
@@ -375,7 +377,7 @@ export function ManualOrderForm({
         <Card className="space-y-4 p-4 md:p-5">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className={labelClass} htmlFor="m-source">Source</label>
+              <label className={labelClass} htmlFor="m-source">{t("Came from", "কোথা থেকে এসেছে")}</label>
               <select id="m-source" value={form.source} onChange={(e) => set("source", e.target.value as typeof form.source)} className={inputClass}>
                 {ORDER_SOURCES.map((s) => (
                   <option key={s} value={s}>{SOURCE_LABEL[s]}</option>
@@ -383,7 +385,7 @@ export function ManualOrderForm({
               </select>
             </div>
             <div>
-              <label className={labelClass} htmlFor="m-status">Status</label>
+              <label className={labelClass} htmlFor="m-status">{t("Status", "স্ট্যাটাস")}</label>
               <select id="m-status" value={form.status} onChange={(e) => set("status", e.target.value as typeof form.status)} className={inputClass}>
                 <option value="PENDING">Pending</option>
                 <option value="CONFIRMED">Confirmed</option>
@@ -394,11 +396,11 @@ export function ManualOrderForm({
 
           <dl className="space-y-2 border-t pt-4 text-sm">
             <div className="flex justify-between">
-              <dt className="text-muted-foreground">Subtotal</dt>
+              <dt className="text-muted-foreground">{t("Subtotal", "প্রোডাক্টের দাম")}</dt>
               <dd className="font-semibold">{formatPrice(subtotal)}</dd>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-muted-foreground"><label htmlFor="m-discount">Discount</label></dt>
+              <dt className="text-muted-foreground"><label htmlFor="m-discount">{t("Discount", "ডিসকাউন্ট")}</label></dt>
               <dd>
                 <input id="m-discount" type="number" min={0} value={discount} onChange={(e) => { setDiscount(toInt(e.target.value)); setErrors((x) => ({ ...x, discount: "" })); }} aria-invalid={!!errors.discount} className={cn(inputClass, "h-8 w-28 text-right")} />
               </dd>
@@ -406,10 +408,10 @@ export function ManualOrderForm({
             {err("discount")}
             <div className="flex items-center justify-between gap-3">
               <dt className="text-muted-foreground">
-                <label htmlFor="m-fee">Delivery</label>
+                <label htmlFor="m-fee">{t("Delivery", "ডেলিভারি")}</label>
                 {feeOverride !== null && (
                   <button type="button" onClick={() => setFeeOverride(null)} className="ml-2 text-xs font-semibold text-ocean hover:underline">
-                    reset
+                    {t("reset", "আগের মতো")}
                   </button>
                 )}
               </dt>
@@ -418,18 +420,18 @@ export function ManualOrderForm({
               </dd>
             </div>
             <div className="flex justify-between border-t pt-3 text-base">
-              <dt className="font-bold">Total (COD)</dt>
+              <dt className="font-bold">{t("Total (COD)", "মোট (COD)")}</dt>
               <dd className="font-extrabold text-ocean-deep">{formatPrice(total)}</dd>
             </div>
           </dl>
 
           <div>
-            <label className={labelClass} htmlFor="m-adminNote">Admin note</label>
+            <label className={labelClass} htmlFor="m-adminNote">{t("Admin note", "অ্যাডমিন নোট")}</label>
             <textarea id="m-adminNote" rows={2} maxLength={1000} value={form.adminNote} onChange={(e) => set("adminNote", e.target.value)} className={cn(inputClass, "h-auto py-2")} />
           </div>
 
           <Button type="submit" size="lg" className="h-11 w-full font-bold" disabled={pending}>
-            {pending && <Loader2 className="animate-spin" />} Create order
+            {pending && <Loader2 className="animate-spin" />} {t("Create order", "অর্ডার তৈরি করুন")}
           </Button>
         </Card>
       </div>

@@ -31,6 +31,11 @@ const settingsSchema = z.object({
       ),
   ]),
   officeAddress: z.string().trim().max(300, "ঠিকানা অনেক বড়"),
+  legalName: z.string().trim().max(150, "নাম অনেক বড়"),
+  tradeLicense: z.string().trim().max(60, "Trade License নম্বর অনেক বড়"),
+  tinNumber: z.string().trim().max(40, "TIN অনেক বড়"),
+  binNumber: z.string().trim().max(40, "BIN অনেক বড়"),
+  hotline: z.union([z.literal(""), z.string().trim().max(30).refine((v) => normalizeBdPhone(v) !== null || /^\+?[\d\s-]{6,20}$/.test(v), "সঠিক হটলাইন নম্বর দিন")]),
 });
 
 export async function saveSettings(input: unknown): Promise<ActionResult> {
@@ -49,6 +54,11 @@ export async function saveSettings(input: unknown): Promise<ActionResult> {
     officeAddress: p.officeAddress || null,
     deliveryTimeInside: p.deliveryTimeInside || null,
     deliveryTimeOutside: p.deliveryTimeOutside || null,
+    legalName: p.legalName || null,
+    tradeLicense: p.tradeLicense || null,
+    tinNumber: p.tinNumber || null,
+    binNumber: p.binNumber || null,
+    hotline: p.hotline || null,
   };
   const before = (await prisma.siteSetting.findUnique({ where: { id: 1 } })) ?? {};
   await prisma.siteSetting.upsert({ where: { id: 1 }, update: d, create: { id: 1, ...d } });

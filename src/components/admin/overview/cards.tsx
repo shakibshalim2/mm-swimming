@@ -2,15 +2,18 @@ import Link from "next/link";
 import { CalendarDays } from "lucide-react";
 import { GROUPS, type Group, type Overview } from "@/lib/overview/data";
 import { RANGE_PRESETS, type DateRange } from "@/lib/overview/range";
+import { makeT, type AdminLang } from "@/lib/admin-i18n";
 import { cn } from "@/lib/utils";
-import { bn, GROUP_META, money, pct } from "./meta";
+import { GROUP_META, money, numIn, pct } from "./meta";
 
 /** Big blue summary at the top. */
-export function Banner({ hello, name, range, o }: { hello: string; name: string; range: DateRange; o: Overview }) {
+export function Banner({ hello, name, range, o, lang }: { hello: string; name: string; range: DateRange; o: Overview; lang: AdminLang }) {
+  const t = makeT(lang);
+  const num = numIn(lang);
   const stats = [
-    { value: bn(o.tally.total.count), label: "মোট অর্ডার" },
-    { value: money(o.tally.total.amount), label: "টাকার অঙ্ক" },
-    { value: pct(o.rates.success), label: "ডেলিভারি সফলতা" },
+    { value: num(o.tally.total.count), label: t("Total orders", "মোট অর্ডার") },
+    { value: money(o.tally.total.amount), label: t("Amount", "টাকার অঙ্ক") },
+    { value: pct(o.rates.success), label: t("Delivery success", "ডেলিভারি সফলতা") },
   ];
   return (
     <section className="bg-water relative isolate overflow-hidden rounded-3xl p-5 text-white shadow-lg shadow-ocean/20 md:p-7">
@@ -21,7 +24,16 @@ export function Banner({ hello, name, range, o }: { hello: string; name: string;
             {hello}, {name}!
           </p>
           <p className="mt-1 font-bangla text-white/90">
-            {range.label}: মোট <strong>{bn(o.tally.total.count)} টি</strong> অর্ডার এসেছে।
+            {range.label}:{" "}
+            {lang === "en" ? (
+              <>
+                <strong>{num(o.tally.total.count)}</strong> orders in total.
+              </>
+            ) : (
+              <>
+                মোট <strong>{num(o.tally.total.count)} টি</strong> অর্ডার এসেছে।
+              </>
+            )}
           </p>
         </div>
         <dl className="grid grid-cols-3 divide-x divide-white/25 rounded-2xl bg-white/10 py-3 backdrop-blur-sm">
@@ -38,42 +50,43 @@ export function Banner({ hello, name, range, o }: { hello: string; name: string;
 }
 
 /** Today / yesterday / … / custom dates. Phones: one scrollable row. */
-export function RangeTabs({ range, base = "/admin/overview", keep = {} }: { range: DateRange; base?: string; keep?: Record<string, string> }) {
+export function RangeTabs({ range, lang, base = "/admin/overview", keep = {} }: { range: DateRange; lang: AdminLang; base?: string; keep?: Record<string, string> }) {
+  const t = makeT(lang);
   const qs = (extra: Record<string, string>) => `${base}?${new URLSearchParams({ ...keep, ...extra })}`;
   const pill = (active: boolean) =>
     cn(
       "shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition-colors",
-      active ? "bg-ocean text-white shadow-md shadow-ocean/25" : "bg-white text-ocean-deep ring-1 ring-border hover:ring-ocean/40",
+      active ? "bg-ocean text-white shadow-md shadow-ocean/25" : "bg-card text-ocean-deep ring-1 ring-border hover:ring-ocean/40",
     );
   return (
     <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-      <nav aria-label="সময়" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0">
+      <nav aria-label={t("Period", "সময়")} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:px-0">
         {RANGE_PRESETS.map((p) => (
           <Link key={p.key} href={qs({ range: p.key })} className={pill(range.key === p.key)} aria-current={range.key === p.key ? "true" : undefined}>
-            {p.label}
+            {p.label[lang]}
           </Link>
         ))}
         <details className="group relative shrink-0">
           <summary className={cn(pill(range.key === "custom"), "flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden")}>
-            <CalendarDays className="size-4" /> Custom
+            <CalendarDays className="size-4" /> {t("Custom", "নিজের তারিখ")}
           </summary>
           <form
             action={base}
-            className="fixed inset-x-4 top-1/3 z-40 space-y-3 rounded-2xl bg-white p-4 shadow-2xl ring-1 ring-border sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:mt-2 sm:w-72"
+            className="fixed inset-x-4 top-1/3 z-40 space-y-3 rounded-2xl bg-popover p-4 shadow-2xl ring-1 ring-border sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:mt-2 sm:w-72"
           >
             <input type="hidden" name="range" value="custom" />
             {Object.entries(keep).map(([k, v]) => (
               <input key={k} type="hidden" name={k} value={v} />
             ))}
             <label className="block text-sm font-semibold">
-              শুরুর তারিখ
+              {t("From", "শুরুর তারিখ")}
               <input type="date" name="from" defaultValue={range.fromInput} required className="mt-1 h-10 w-full rounded-lg border px-3" />
             </label>
             <label className="block text-sm font-semibold">
-              শেষ তারিখ
+              {t("To", "শেষ তারিখ")}
               <input type="date" name="to" defaultValue={range.toInput} required className="mt-1 h-10 w-full rounded-lg border px-3" />
             </label>
-            <button className="h-10 w-full rounded-lg bg-ocean font-semibold text-white">দেখুন</button>
+            <button className="h-10 w-full rounded-lg bg-ocean font-semibold text-white">{t("Show", "দেখুন")}</button>
           </form>
         </details>
       </nav>
@@ -95,21 +108,22 @@ function Sparkline({ data, color }: { data: number[]; color: string }) {
 }
 
 /** One card per order group, with a 14-day trend line. */
-export function GroupCards({ o }: { o: Overview }) {
+export function GroupCards({ o, lang }: { o: Overview; lang: AdminLang }) {
+  const num = numIn(lang);
   return (
     <ul className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-3 2xl:grid-cols-6">
       {GROUPS.map((g: Group) => {
         const m = GROUP_META[g];
         const Icon = m.icon;
         return (
-          <li key={g} className="rounded-2xl bg-white p-4 ring-1 ring-border/70 md:p-5">
+          <li key={g} className="rounded-2xl bg-card p-4 ring-1 ring-border/70 md:p-5">
             <div className="flex items-start justify-between gap-2">
-              <p className="text-sm font-semibold text-muted-foreground">{m.label}</p>
+              <p className="text-sm font-semibold text-muted-foreground">{m.label[lang]}</p>
               <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", m.soft)}>
                 <Icon className="size-[18px]" />
               </span>
             </div>
-            <p className="font-display mt-2 text-3xl font-bold text-ocean-deep md:text-4xl">{bn(o.tally[g].count)} টি</p>
+            <p className="font-display mt-2 text-3xl font-bold text-ocean-deep md:text-4xl">{num(o.tally[g].count)}{lang === "bn" ? " টি" : ""}</p>
             <div className="mt-1 flex items-end justify-between gap-2">
               <p className="text-sm font-semibold text-muted-foreground">{money(o.tally[g].amount)}</p>
               <Sparkline data={o.series[g]} color={m.color} />
@@ -122,17 +136,19 @@ export function GroupCards({ o }: { o: Overview }) {
 }
 
 /** Success / cancel / return rates. */
-export function RateCards({ o }: { o: Overview }) {
+export function RateCards({ o, lang }: { o: Overview; lang: AdminLang }) {
+  const t = makeT(lang);
+  const num = numIn(lang);
   const items = [
-    { label: "ডেলিভারি সফলতা", value: pct(o.rates.success), note: "শেষ হওয়া অর্ডারের মধ্যে কতগুলো ডেলিভারি হয়েছে", tone: "text-emerald-700" },
-    { label: "বাতিলের হার", value: pct(o.rates.cancel), note: "শেষ হওয়া অর্ডারের মধ্যে কতগুলো বাতিল", tone: "text-rose-700" },
-    { label: "ফেরতের হার", value: pct(o.rates.return), note: "শেষ হওয়া অর্ডারের মধ্যে কতগুলো ফেরত", tone: "text-violet-700" },
-    { label: "শেষ হওয়া অর্ডার", value: `${bn(o.rates.resolved)} টি`, note: "ডেলিভারি + বাতিল + ফেরত", tone: "text-ocean-deep" },
+    { label: t("Delivery success", "ডেলিভারি সফলতা"), value: pct(o.rates.success), note: t("Of finished orders, how many were delivered", "শেষ হওয়া অর্ডারের মধ্যে কতগুলো ডেলিভারি হয়েছে"), tone: "text-emerald-700" },
+    { label: t("Cancel rate", "বাতিলের হার"), value: pct(o.rates.cancel), note: t("Of finished orders, how many were cancelled", "শেষ হওয়া অর্ডারের মধ্যে কতগুলো বাতিল"), tone: "text-rose-700" },
+    { label: t("Return rate", "ফেরতের হার"), value: pct(o.rates.return), note: t("Of finished orders, how many came back", "শেষ হওয়া অর্ডারের মধ্যে কতগুলো ফেরত"), tone: "text-violet-700" },
+    { label: t("Finished orders", "শেষ হওয়া অর্ডার"), value: t(num(o.rates.resolved), `${num(o.rates.resolved)} টি`), note: t("Delivered + cancelled + returned", "ডেলিভারি + বাতিল + ফেরত"), tone: "text-ocean-deep" },
   ];
   return (
     <ul className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
       {items.map((r) => (
-        <li key={r.label} className="rounded-2xl bg-white p-4 ring-1 ring-border/70 md:p-5">
+        <li key={r.label} className="rounded-2xl bg-card p-4 ring-1 ring-border/70 md:p-5">
           <p className="text-sm font-semibold text-muted-foreground">{r.label}</p>
           <p className={cn("font-display mt-1 text-2xl font-bold md:text-3xl", r.tone)}>{r.value}</p>
           <p className="mt-1 font-bangla text-xs text-muted-foreground md:text-sm">{r.note}</p>

@@ -4,11 +4,13 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import type { ActionResult } from "@/app/admin/actions/orders";
 import { showResult } from "./orders-table";
+import { useT } from "./prefs";
 
 /** Runs a server action, shows the result as a toast and remembers which button is busy. */
 export function useAction() {
   const [pending, startTransition] = useTransition();
   const [running, setRunning] = useState<string | null>(null);
+  const t = useT();
 
   const run = (name: string, fn: () => Promise<ActionResult>, after?: (r: ActionResult) => void) => {
     setRunning(name);
@@ -18,7 +20,7 @@ export function useAction() {
         showResult(r);
         if (r.ok) after?.(r);
       } catch {
-        toast.error("কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।");
+        toast.error(t("Something went wrong. Please try again.", "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।"));
       } finally {
         setRunning(null);
       }

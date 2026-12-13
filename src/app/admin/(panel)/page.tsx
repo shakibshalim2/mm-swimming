@@ -2,12 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChartPie, ChevronRight, ClipboardList, Inbox, Package, PackagePlus, Plus, Truck, Wallet } from "lucide-react";
 import { Card, ORDER_STATUSES, PageHeader, STATUS_LABEL, StatusBadge } from "@/components/admin/ui";
+import { getAdminLang } from "@/lib/admin-lang";
+import { makeT } from "@/lib/admin-i18n";
 import { requirePermissionPage } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { formatDateTime, formatPrice } from "@/lib/format";
 import { greeting } from "@/lib/overview/range";
 import { hasPermission, type Permission } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
+
+// Reads the login session on every request, so navigations here are not instant
+export const instant = false;
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -30,7 +35,8 @@ const BAR: Record<(typeof ORDER_STATUSES)[number], string> = {
 };
 
 export default async function DashboardPage() {
-  const admin = await requirePermissionPage("dashboard");
+  const [admin, lang] = await Promise.all([requirePermissionPage("dashboard"), getAdminLang()]);
+  const t = makeT(lang);
   const today = startOfTodayDhaka();
   const monthStart = new Date(today);
   monthStart.setUTCDate(monthStart.getUTCDate() - 29);
@@ -50,31 +56,34 @@ export default async function DashboardPage() {
   const can = (p: Permission) => hasPermission(admin, p);
 
   const stats = [
-    { label: "আজকের অর্ডার", value: String(todayAgg._count), sub: formatPrice(todayAgg._sum.total ?? 0), icon: ClipboardList, tone: "bg-sky-50 text-sky-700" },
-    { label: "গত ৩০ দিনের বিক্রি", value: formatPrice(monthAgg._sum.total ?? 0), sub: `${monthAgg._count} টি অর্ডার`, icon: Wallet, tone: "bg-emerald-50 text-emerald-700" },
-    { label: "কুরিয়ারে পাঠানো বাকি", value: String(awaitingCourier), sub: "Confirmed, এখনো পাঠানো হয়নি", icon: Truck, tone: "bg-amber-50 text-amber-700" },
-    { label: "চালু প্রোডাক্ট", value: String(productCount), sub: `${hiddenCount} টি লুকানো`, icon: Package, tone: "bg-violet-50 text-violet-700" },
+    { label: t("Today's orders", "আজকের অর্ডার"), value: String(todayAgg._count), sub: formatPrice(todayAgg._sum.total ?? 0), icon: ClipboardList, tone: "bg-sky-50 text-sky-700" },
+    { label: t("Sales, last 30 days", "গত ৩০ দিনের বিক্রি"), value: formatPrice(monthAgg._sum.total ?? 0), sub: t(`${monthAgg._count} orders`, `${monthAgg._count} টি অর্ডার`), icon: Wallet, tone: "bg-emerald-50 text-emerald-700" },
+    { label: t("Waiting for courier", "কুরিয়ারে পাঠানো বাকি"), value: String(awaitingCourier), sub: t("Confirmed, not sent yet", "Confirmed, এখনো পাঠানো হয়নি"), icon: Truck, tone: "bg-amber-50 text-amber-700" },
+    { label: t("Live products", "চালু প্রোডাক্ট"), value: String(productCount), sub: t(`${hiddenCount} hidden`, `${hiddenCount} টি লুকানো`), icon: Package, tone: "bg-violet-50 text-violet-700" },
   ];
 
   const actions = [
-    { href: "/admin/orders/new", label: "নতুন অর্ডার", icon: Plus, show: can("orders") },
-    { href: "/admin/products/new", label: "প্রোডাক্ট যোগ", icon: PackagePlus, show: can("products") },
-    { href: "/admin/overview", label: "অর্ডার ওভারভিউ", icon: ChartPie, show: true },
-    { href: "/admin/inquiries", label: newInquiries ? `${newInquiries} টি নতুন রিকোয়েস্ট` : "Inquiries", icon: Inbox, show: can("inquiries") },
+    { href: "/admin/orders/new", label: t("New order", "নতুন অর্ডার"), icon: Plus, show: can("orders") },
+    { href: "/admin/products/new", label: t("Add product", "প্রোডাক্ট যোগ"), icon: PackagePlus, show: can("products") },
+    { href: "/admin/overview", label: t("Order overview", "অর্ডার ওভারভিউ"), icon: ChartPie, show: true },
+    { href: "/admin/inquiries", label: newInquiries ? t(`${newInquiries} new requests`, `${newInquiries} টি নতুন রিকোয়েস্ট`) : t("Quotations", "কোটেশন"), icon: Inbox, show: can("inquiries") },
   ].filter((a) => a.show);
 
   return (
     <>
-      <PageHeader title="Dashboard" description="এক নজরে আপনার দোকানের অবস্থা" />
+      <PageHeader title={t("Dashboard", "ড্যাশবোর্ড")} description={t("Your shop at a glance", "এক নজরে আপনার দোকানের অবস্থা")} />
 
       <section className="bg-water relative isolate mb-5 overflow-hidden rounded-3xl p-5 text-white md:p-7">
         <div className="caustics" aria-hidden="true" />
         <div className="relative">
           <p className="font-display text-2xl font-bold md:text-3xl">
-            {greeting()}, {admin.name}!
+            {greeting(lang)}, {admin.name}!
           </p>
           <p className="mt-1 font-bangla text-white/90">
-            আজ এ পর্যন্ত {todayAgg._count} টি অর্ডার এসেছে{awaitingCourier ? `, ${awaitingCourier} টি কুরিয়ারে পাঠানো বাকি` : ""}।
+            {t(
+              `${todayAgg._count} orders so far today${awaitingCourier ? `, ${awaitingCourier} waiting for the courier` : ""}.`,
+              `আজ এ পর্যন্ত ${todayAgg._count} টি অর্ডার এসেছে${awaitingCourier ? `, ${awaitingCourier} টি কুরিয়ারে পাঠানো বাকি` : ""}।`,
+            )}
           </p>
           <ul className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:max-w-3xl">
             {actions.map((a) => (
@@ -112,8 +121,8 @@ export default async function DashboardPage() {
       <div className="mt-5 grid gap-5 md:mt-6 md:gap-6 xl:grid-cols-[1fr_2fr]">
         <Card className="p-4 md:p-5">
           <div className="mb-3 flex items-baseline justify-between">
-            <h2 className="font-bold text-ocean-deep">স্ট্যাটাস অনুযায়ী অর্ডার</h2>
-            <span className="text-sm text-muted-foreground">মোট {allOrders}</span>
+            <h2 className="font-bold text-ocean-deep">{t("Orders by status", "স্ট্যাটাস অনুযায়ী অর্ডার")}</h2>
+            <span className="text-sm text-muted-foreground">{t("Total", "মোট")} {allOrders}</span>
           </div>
           <div className="mb-4 flex h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
             {ORDER_STATUSES.map((s) => (
@@ -136,13 +145,13 @@ export default async function DashboardPage() {
 
         <Card className="overflow-hidden">
           <div className="flex items-center justify-between border-b px-4 py-4 md:px-5">
-            <h2 className="font-bold text-ocean-deep">সাম্প্রতিক অর্ডার</h2>
+            <h2 className="font-bold text-ocean-deep">{t("Recent orders", "সাম্প্রতিক অর্ডার")}</h2>
             <Link href="/admin/orders" className="text-sm font-semibold text-ocean hover:underline">
-              সব দেখুন
+              {t("See all", "সব দেখুন")}
             </Link>
           </div>
           {recent.length === 0 ? (
-            <p className="p-5 font-bangla text-sm text-muted-foreground">এখনো কোনো অর্ডার নেই।</p>
+            <p className="p-5 font-bangla text-sm text-muted-foreground">{t("No orders yet.", "এখনো কোনো অর্ডার নেই।")}</p>
           ) : (
             <ul className="divide-y">
               {recent.map((o) => (

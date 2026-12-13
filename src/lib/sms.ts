@@ -1,7 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { decryptSecret, maskSecret } from "@/lib/secrets";
-import { absoluteUrl } from "@/lib/seo";
 
 /**
  * SMS through BulkSMSBD (https://bulksmsbd.com/bulksms-api-bangladesh.php).
@@ -12,7 +11,8 @@ import { absoluteUrl } from "@/lib/seo";
 
 const API = "https://bulksmsbd.net/api";
 
-export type SmsKind = "order" | "delivered" | "otp" | "test";
+/** "otp", "test", or an order message event such as ORDER_CONFIRMED (older logs: "order", "delivered") */
+export type SmsKind = string;
 
 export const SMS_DEFAULTS = {
   order: "{name}, অর্ডার {order} পেয়েছি। মোট ৳{total}। আপডেট: {link}",
@@ -150,36 +150,5 @@ export async function getSmsBalance(): Promise<{ ok: true; balance: string } | {
     return balance ? { ok: true, balance } : { ok: false, error: "ব্যালেন্স পড়া যায়নি" };
   } catch {
     return { ok: false, error: "BulkSMSBD-তে যোগাযোগ করা যায়নি" };
-  }
-}
-
-const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
-
-/** Order received SMS, once per order (claimed atomically so retries never double-send). */
-export async function sendOrderPlacedSms(orderId: number): Promise<void> {
-  const s = await getSmsSettings();
-  if (!smsReady(s) || !s.orderEnabled) return;
-  const claimed = await prisma.order.updateMany({ where: { id: orderId, placedSmsAt: null }, data: { placedSmsAt: new Date() } });
-  if (!claimed.count) return;
-  const o = await prisma.order.findUnique({ where: { id: orderId }, select: { customerName: true, orderNumber: true, total: true, phone: true } });
-  if (!o) return;
-  const text = fillTemplate(s.orderTemplate, { name: firstName(o.customerName), order: o.orderNumber, total: o.total.toLocaleString("en-IN"), link: absoluteUrl("/account") });
-  await sendSms(o.phone, text, "order", { orderId, settings: s });
-}
-
-/** "Delivered — please review" SMS for orders that are now DELIVERED and haven't had it yet. */
-export async function sendDeliveredSms(orderIds: number[]): Promise<void> {
-  if (!orderIds.length) return;
-  const s = await getSmsSettings();
-  if (!smsReady(s) || !s.deliveredEnabled) return;
-  const orders = await prisma.order.findMany({
-    where: { id: { in: orderIds }, status: "DELIVERED", deliveredSmsAt: null },
-    select: { id: true, customerName: true, orderNumber: true, total: true, phone: true },
-  });
-  for (const o of orders) {
-    const claimed = await prisma.order.updateMany({ where: { id: o.id, deliveredSmsAt: null }, data: { deliveredSmsAt: new Date() } });
-    if (!claimed.count) continue;
-    const text = fillTemplate(s.deliveredTemplate, { name: firstName(o.customerName), order: o.orderNumber, total: o.total.toLocaleString("en-IN"), link: absoluteUrl("/account") });
-    await sendSms(o.phone, text, "delivered", { orderId: o.id, settings: s });
   }
 }

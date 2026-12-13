@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { PageGuide } from "@/components/admin/page-guide";
 import { cn } from "@/lib/utils";
 
 export const ORDER_STATUSES = [
@@ -56,15 +57,19 @@ export function Pill({ children, tone = "neutral" }: { children: ReactNode; tone
   );
 }
 
-export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
+/** Page title + optional actions, then the page's "how to use" guide (guide={false} leaves it out). */
+export function PageHeader({ title, description, actions, guide = true }: { title: string; description?: string; actions?: ReactNode; guide?: boolean }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="font-display text-2xl font-bold text-ocean-deep lg:text-3xl">{title}</h1>
-        {description && <p className="mt-0.5 font-bangla text-sm text-muted-foreground lg:text-base">{description}</p>}
+    <>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-bold text-ocean-deep lg:text-3xl">{title}</h1>
+          {description && <p className="mt-0.5 font-bangla text-sm text-muted-foreground lg:text-base">{description}</p>}
+        </div>
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
-    </div>
+      {guide ? <PageGuide /> : <div className="mb-2" />}
+    </>
   );
 }
 

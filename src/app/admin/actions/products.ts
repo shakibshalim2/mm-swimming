@@ -46,6 +46,9 @@ const productSchema = z
     categoryId: z.number().int().positive().nullable(),
     sortOrder: count,
     images: z.array(imageUrl).max(15, "সর্বোচ্চ ১৫টি ছবি"),
+    seoTitle: z.string().trim().max(70, "SEO শিরোনাম ৭০ অক্ষরের মধ্যে লিখুন").default(""),
+    seoDescription: z.string().trim().max(170, "SEO বিবরণ ১৭০ অক্ষরের মধ্যে লিখুন").default(""),
+    datasheetUrl: z.union([z.literal(""), z.url({ protocol: /^https?$/, error: "সঠিক লিংক দিন (https://...)" }).max(500)]).default(""),
     videoUrl: z
       .string()
       .trim()
@@ -124,6 +127,9 @@ export async function saveProduct(input: unknown): Promise<ActionResult & { id?:
     categoryId: d.categoryId,
     sortOrder: d.sortOrder,
     videoUrl: d.videoUrl || null,
+    seoTitle: d.seoTitle || null,
+    seoDescription: d.seoDescription || null,
+    datasheetUrl: d.datasheetUrl || null,
   };
 
   const before = d.id

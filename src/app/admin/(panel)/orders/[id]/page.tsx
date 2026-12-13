@@ -1,47 +1,75 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Printer } from "lucide-react";
-import { OrderEditor } from "@/components/admin/order-editor";
-import { Card, PageHeader, Pill, SOURCE_LABEL, StatusBadge } from "@/components/admin/ui";
+import { CourierCard } from "@/components/admin/order/courier-card";
+import { CustomerCard } from "@/components/admin/order/customer-card";
+import { ItemsCard } from "@/components/admin/order/items-card";
+import { OrderEditor, type PaymentStatusValue } from "@/components/admin/order/order-editor";
+import { OrderMessages } from "@/components/admin/order/order-messages";
+import { OrderTimeline } from "@/components/admin/order/order-timeline";
+import { ReturnPanel } from "@/components/admin/order/return-panel";
+import { PageHeader, StatusBadge } from "@/components/admin/ui";
+import { makeT } from "@/lib/admin-i18n";
+import { getAdminLang } from "@/lib/admin-lang";
 import { requirePermissionPage } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { formatDateTime, formatPrice } from "@/lib/format";
+import { formatDateTime, isPast } from "@/lib/format";
 import { steadfastReady } from "@/lib/integrations";
-import { steadfastTrackingUrl } from "@/lib/steadfast";
+import { orderMessagePreviews } from "@/lib/order-messages/send";
+import { hasPermission } from "@/lib/permissions";
+import { getSmsSettings, smsReady } from "@/lib/sms";
+
+// Reads the login session on every request, so navigations here are not instant
+export const instant = false;
 
 export const metadata: Metadata = { title: "Order" };
 
+const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Dhaka" });
+const short = (name: string) => name.split("|")[0].trim();
+
 export default async function OrderDetailPage(props: PageProps<"/admin/orders/[id]">) {
-  await requirePermissionPage("orders");
+  const [admin, lang] = await Promise.all([requirePermissionPage("orders"), getAdminLang()]);
+  const t = makeT(lang);
   const { id } = await props.params;
   const orderId = Number(id);
   if (!Number.isInteger(orderId) || orderId <= 0) notFound();
 
-  const order = await prisma.order.findUnique({ where: { id: orderId }, include: { items: true } });
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    include: {
+      items: { include: { returnItems: { select: { quantity: true } } } },
+      history: { orderBy: { id: "desc" } },
+      returns: { orderBy: { id: "desc" }, include: { items: { include: { orderItem: { select: { productName: true } } } } } },
+    },
+  });
   if (!order) notFound();
 
   // This customer's other orders: helps spot repeat buyers and fake orders
-  const history = await prisma.order.groupBy({
-    by: ["status"],
-    where: { phone: order.phone, id: { not: order.id } },
-    _count: true,
-  });
-  const historyCount = (s?: string) =>
-    history.filter((h) => !s || h.status === s).reduce((n, h) => n + h._count, 0);
-  const previous = historyCount();
-  const delivered = historyCount("DELIVERED");
-  const failed = historyCount("RETURNED") + historyCount("CANCELLED");
+  const [counts, previous, logs, previews, sms, sfReady] = await Promise.all([
+    prisma.order.groupBy({ by: ["status"], where: { phone: order.phone, id: { not: order.id } }, _count: true }),
+    prisma.order.findMany({
+      where: { phone: order.phone, id: { not: order.id } },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: { id: true, orderNumber: true, status: true, total: true, createdAt: true },
+    }),
+    prisma.smsLog.findMany({ where: { orderId: order.id }, orderBy: { id: "desc" }, take: 50, select: { id: true, kind: true, ok: true, error: true, createdAt: true } }),
+    orderMessagePreviews(order.id),
+    getSmsSettings(),
+    steadfastReady(),
+  ]);
+  const count = (s?: string) => counts.filter((h) => !s || h.status === s).reduce((n, h) => n + h._count, 0);
+  const returnedOf = (i: (typeof order.items)[number]) => i.returnItems.reduce((n, r) => n + r.quantity, 0);
 
   return (
     <>
       <Link href="/admin/orders" className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-ocean hover:underline">
-        <ArrowLeft className="size-4" /> Orders
+        <ArrowLeft className="size-4" /> {t("Orders", "অর্ডার")}
       </Link>
       <PageHeader
-        title={`Order ${order.orderNumber}`}
-        description={`Placed ${formatDateTime(order.createdAt)}`}
+        title={t(`Order ${order.orderNumber}`, `অর্ডার ${order.orderNumber}`)}
+        description={t(`Placed ${formatDateTime(order.createdAt)}`, `অর্ডার এসেছে ${formatDateTime(order.createdAt)}`)}
         actions={
           <>
             <StatusBadge status={order.status} />
@@ -50,66 +78,19 @@ export default async function OrderDetailPage(props: PageProps<"/admin/orders/[i
               target="_blank"
               className="inline-flex h-8 items-center gap-1.5 rounded-lg border bg-background px-2.5 text-sm font-medium hover:bg-muted"
             >
-              <Printer className="size-4" /> Print invoice
+              <Printer className="size-4" /> {t("Print invoice", "ইনভয়েস প্রিন্ট")}
             </a>
           </>
         }
       />
 
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
-        <div className="space-y-6">
-          <Card className="overflow-hidden">
-            <h2 className="border-b p-4 font-bold text-ocean-deep">Items</h2>
-            <ul className="divide-y">
-              {order.items.map((item) => (
-                <li key={item.id} className="flex items-center gap-3 p-4">
-                  <span className="relative size-14 shrink-0 overflow-hidden rounded-md border bg-white">
-                    {item.imageUrl && <Image src={item.imageUrl} alt="" fill sizes="56px" className="object-contain p-0.5" />}
-                  </span>
-                  <span className="min-w-0 flex-1 text-sm">
-                    {item.productId ? (
-                      <Link href={`/admin/products/${item.productId}`} className="line-clamp-2 font-semibold hover:text-ocean">{item.productName}</Link>
-                    ) : (
-                      <span className="line-clamp-2 font-semibold">{item.productName}</span>
-                    )}
-                    <span className="text-xs text-muted-foreground">
-                      {item.variantName ? `${item.variantName} · ` : ""}{item.quantity} × {formatPrice(item.unitPrice)}
-                    </span>
-                  </span>
-                  <span className="font-bold">{formatPrice(item.lineTotal)}</span>
-                </li>
-              ))}
-            </ul>
-            <dl className="space-y-1.5 border-t bg-muted/30 p-4 text-sm">
-              <div className="flex justify-between"><dt>Subtotal</dt><dd>{formatPrice(order.subtotal)}</dd></div>
-              {order.discount > 0 && (
-                <div className="flex justify-between text-emerald-700">
-                  <dt>Discount{order.couponCode ? ` (কুপন ${order.couponCode})` : ""}</dt>
-                  <dd>−{formatPrice(order.discount)}</dd>
-                </div>
-              )}
-              <div className="flex justify-between"><dt>Delivery</dt><dd>{formatPrice(order.deliveryFee)}</dd></div>
-              <div className="flex justify-between text-base font-extrabold">
-                <dt>Total ({order.paymentMethod === "BKASH" ? "bKash" : "COD"})</dt>
-                <dd>{formatPrice(order.total)}</dd>
-              </div>
-            </dl>
-            {order.paymentMethod === "BKASH" && (
-              <div className="border-t bg-[#e2136e]/5 p-4 text-sm">
-                <p className="font-semibold">bKash Send Money</p>
-                <p className="mt-0.5">
-                  পাঠানো নম্বর: <a href={`tel:${order.bkashSender}`} className="font-mono font-semibold hover:underline">{order.bkashSender}</a>
-                </p>
-                <p>
-                  TrxID: <span className="font-mono font-semibold select-all">{order.bkashTrxId}</span>
-                </p>
-                <p className="mt-1 font-bangla text-xs text-muted-foreground">bKash অ্যাপে TrxID ও টাকার পরিমাণ মিলিয়ে তারপর অর্ডার কনফার্ম করুন।</p>
-              </div>
-            )}
-          </Card>
-
+        <div className="min-w-0 space-y-6">
+          <ItemsCard t={t} order={{ ...order, items: order.items.map((i) => ({ ...i, returned: returnedOf(i) })) }} />
           <OrderEditor
-            steadfastReady={await steadfastReady()}
+            steadfastReady={sfReady}
+            canDelete={hasPermission(admin, "delete")}
+            subtotal={order.subtotal}
             order={{
               id: order.id,
               customerName: order.customerName,
@@ -127,63 +108,45 @@ export default async function OrderDetailPage(props: PageProps<"/admin/orders/[i
               courier: order.courier ?? "",
               trackingCode: order.trackingCode ?? "",
               consignmentId: order.consignmentId ?? "",
+              paymentStatus: (["UNPAID", "PARTIAL", "PAID"].includes(order.paymentStatus) ? order.paymentStatus : "UNPAID") as PaymentStatusValue,
+              paidAmount: order.paidAmount,
+              paymentRef: order.paymentRef ?? "",
+              cancelReason: order.cancelReason ?? "",
             }}
+          />
+          <ReturnPanel
+            orderId={order.id}
+            canRecord={["SHIPPED", "DELIVERED", "RETURNED"].includes(order.status)}
+            lines={order.items.map((i) => ({ id: i.id, name: short(i.productName) + (i.variantName ? ` (${i.variantName})` : ""), ordered: i.quantity, returned: returnedOf(i) }))}
+            records={order.returns.map((r) => ({
+              id: r.id,
+              reference: r.reference,
+              reason: r.reason,
+              note: r.note,
+              refundAmount: r.refundAmount,
+              refundStatus: r.refundStatus,
+              refundDue: r.refundDueAt ? day.format(r.refundDueAt) : null,
+              overdue: r.refundStatus === "DUE" && isPast(r.refundDueAt),
+              refundedAt: r.refundedAt ? formatDateTime(r.refundedAt) : null,
+              refundMethod: [r.refundMethod, r.refundRef].filter(Boolean).join(" · ") || null,
+              createdAt: formatDateTime(r.createdAt),
+              createdBy: r.createdBy,
+              items: r.items.map((i) => ({ name: short(i.orderItem.productName), quantity: i.quantity, restocked: i.restocked })),
+            }))}
           />
         </div>
 
-        <div className="space-y-6">
-          <Card className="p-4">
-            <h2 className="mb-3 font-bold text-ocean-deep">Customer</h2>
-            <p className="font-semibold">{order.customerName}</p>
-            <p className="text-sm"><a href={`tel:${order.phone}`} className="text-ocean hover:underline">{order.phone}</a></p>
-            {order.email && <p className="text-sm text-muted-foreground">{order.email}</p>}
-            <p className="mt-3 text-sm">{order.address}</p>
-            <p className="text-sm text-muted-foreground">{[order.areaName, order.zoneName, order.cityName].filter(Boolean).join(", ")}</p>
-            {order.note && (
-              <p className="mt-3 rounded-md bg-amber-50 p-2 text-sm text-amber-900"><span className="font-semibold">Customer note:</span> {order.note}</p>
-            )}
-            <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t pt-3 text-xs">
-              <Pill tone="blue">Source: {SOURCE_LABEL[order.source]}</Pill>
-              {previous === 0 ? (
-                <Pill>নতুন কাস্টমার</Pill>
-              ) : (
-                <Link href={`/admin/orders?q=${order.phone}`} className="inline-flex flex-wrap gap-1.5">
-                  <Pill>আগের অর্ডার {previous}</Pill>
-                  {delivered > 0 && <Pill tone="green">Delivered {delivered}</Pill>}
-                  {failed > 0 && <Pill tone="red">Returned/Cancelled {failed}</Pill>}
-                </Link>
-              )}
-            </div>
-          </Card>
-
-          <Card className="p-4">
-            <h2 className="mb-3 font-bold text-ocean-deep">Courier</h2>
-            {order.consignmentId || order.trackingCode ? (
-              <dl className="space-y-1 text-sm">
-                <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Courier</dt><dd className="font-semibold">{order.courier}</dd></div>
-                {order.consignmentId && <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Consignment</dt><dd className="font-mono">{order.consignmentId}</dd></div>}
-                {order.trackingCode && (
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-muted-foreground">Tracking</dt>
-                    <dd className="font-mono">
-                      {order.courier === "steadfast" ? (
-                        <a href={steadfastTrackingUrl(order.trackingCode)} target="_blank" rel="noopener noreferrer" className="text-ocean hover:underline">{order.trackingCode}</a>
-                      ) : order.trackingCode}
-                    </dd>
-                  </div>
-                )}
-                {order.courierStatus && <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Status</dt><dd className="font-semibold">{order.courierStatus.replaceAll("_", " ")}</dd></div>}
-                {order.courierMessage && <p className="rounded-md bg-muted p-2 text-xs">{order.courierMessage}</p>}
-                {order.courierUpdatedAt && <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Updated</dt><dd>{formatDateTime(order.courierUpdatedAt)}</dd></div>}
-                {order.sentToCourierAt && <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Sent</dt><dd>{formatDateTime(order.sentToCourierAt)}</dd></div>}
-              </dl>
-            ) : (
-              <p className="text-sm text-muted-foreground">এখনো কুরিয়ারে পাঠানো হয়নি।</p>
-            )}
-            {order.courierError && (
-              <p className="mt-3 rounded-md bg-destructive/10 p-2 text-xs text-destructive"><span className="font-semibold">Last error:</span> {order.courierError}</p>
-            )}
-          </Card>
+        <div className="min-w-0 space-y-6">
+          <CustomerCard t={t} order={order} previous={previous} counts={{ all: count(), delivered: count("DELIVERED"), failed: count("RETURNED") + count("CANCELLED") }} />
+          <CourierCard t={t} order={order} />
+          <OrderMessages
+            orderId={order.id}
+            phone={order.phone}
+            smsReady={smsReady(sms)}
+            previews={previews}
+            logs={logs.map((l) => ({ id: l.id, kind: l.kind, ok: l.ok, error: l.error, at: formatDateTime(l.createdAt) }))}
+          />
+          <OrderTimeline t={t} steps={order.history} />
         </div>
       </div>
     </>

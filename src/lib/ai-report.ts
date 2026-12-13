@@ -4,6 +4,7 @@ import { DEFAULT_AI_MODEL } from "@/lib/ai/config";
 import { completeDeepseek } from "@/lib/ai/deepseek";
 import { riskByPhone } from "@/lib/customers";
 import { prisma } from "@/lib/db";
+import { LOW_STOCK } from "@/lib/inventory";
 import { DAY_MS, dhakaDateInput, parseRange } from "@/lib/overview/range";
 import { getProfitAndLoss } from "@/lib/profit";
 import { decryptSecret } from "@/lib/secrets";
@@ -17,10 +18,11 @@ export async function reportAi(): Promise<{ apiKey: string; model: string } | nu
 
 const RUNNING: OrderStatus[] = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED"];
 
-export type Alert = { tone: "red" | "amber"; title: string; orders: { id: number; orderNumber: string }[]; hint: string };
+export type Alert = { tone: "red" | "amber"; title: string; orders: { id: number; orderNumber: string }[]; hint: string; link?: string };
 
 /** Things that need attention right now (independent of the chosen day). */
-export async function getAlerts(): Promise<Alert[]> {
+export async function getAlerts(lang: "bn" | "en" = "bn"): Promise<Alert[]> {
+  const en = lang === "en";
   const running = await prisma.order.findMany({
     where: { status: { in: RUNNING } },
     select: { id: true, orderNumber: true, phone: true, sentToCourierAt: true, consignmentId: true },
@@ -37,9 +39,57 @@ export async function getAlerts(): Promise<Alert[]> {
     take: 50,
   });
   const alerts: Alert[] = [];
-  if (risky.length) alerts.push({ tone: "red", title: `${risky.length} টি high-risk অর্ডার এখনো চলমান`, orders: risky, hint: "পাঠানোর আগে ফোনে নিশ্চিত হোন, প্রয়োজনে অগ্রিম ডেলিভারি চার্জ নিন।" });
-  if (stuck.length) alerts.push({ tone: "amber", title: `${stuck.length} টি অর্ডার কুরিয়ারে ৩ দিনের বেশি আটকে আছে`, orders: stuck, hint: "Steadfast-এ খোঁজ নিন, কাস্টমারকে ফোন করুন।" });
-  if (unconfirmed.length) alerts.push({ tone: "amber", title: `${unconfirmed.length} টি অর্ডার ১ দিনের বেশি Pending`, orders: unconfirmed, hint: "কল করে কনফার্ম করুন, দেরি হলে বাতিলের সম্ভাবনা বাড়ে।" });
+    if (risky.length)
+    alerts.push({
+      tone: "red",
+      title: en ? `${risky.length} high-risk orders still in progress` : `${risky.length} টি high-risk অর্ডার এখনো চলমান`,
+      orders: risky,
+      hint: en ? "Confirm by phone before sending; take the delivery charge in advance if needed." : "পাঠানোর আগে ফোনে নিশ্চিত হোন, প্রয়োজনে অগ্রিম ডেলিভারি চার্জ নিন।",
+    });
+  if (stuck.length)
+    alerts.push({
+      tone: "amber",
+      title: en ? `${stuck.length} orders stuck with the courier for over 3 days` : `${stuck.length} টি অর্ডার কুরিয়ারে ৩ দিনের বেশি আটকে আছে`,
+      orders: stuck,
+      hint: en ? "Check with Steadfast and call the customer." : "Steadfast-এ খোঁজ নিন, কাস্টমারকে ফোন করুন।",
+    });
+  if (unconfirmed.length)
+    alerts.push({
+      tone: "amber",
+      title: en ? `${unconfirmed.length} orders Pending for over a day` : `${unconfirmed.length} টি অর্ডার ১ দিনের বেশি Pending`,
+      orders: unconfirmed,
+      hint: en ? "Call and confirm; the longer you wait, the more likely a cancel." : "কল করে কনফার্ম করুন, দেরি হলে বাতিলের সম্ভাবনা বাড়ে।",
+    });
+  // Beyond orders: money owed back, unfinished checkouts and stock running out
+  const [overdue, drafts, low] = await Promise.all([
+    prisma.orderReturn.count({ where: { refundStatus: "DUE", refundDueAt: { lt: new Date() } } }),
+    prisma.checkoutDraft.count({ where: { status: "OPEN", updatedAt: { gt: new Date(Date.now() - 3 * DAY_MS) } } }),
+    prisma.product.count({ where: { isActive: true, inStock: true, stock: { lte: LOW_STOCK } } }),
+  ]);
+  if (overdue)
+    alerts.push({
+      tone: "red",
+      title: en ? `${overdue} refunds are past their 10 days` : `${overdue} টি টাকা ফেরতের ১০ দিন পার হয়ে গেছে`,
+      orders: [],
+      hint: en ? "Pay them back and mark them paid in Returns & refunds." : "টাকা ফেরত দিয়ে “ফেরত ও Refund”-এ পরিশোধ করা হয়েছে লিখুন।",
+      link: "/admin/returns",
+    });
+  if (drafts)
+    alerts.push({
+      tone: "amber",
+      title: en ? `${drafts} people left checkout without ordering` : `${drafts} জন চেকআউটে এসে অর্ডার শেষ করেননি`,
+      orders: [],
+      hint: en ? "Call or WhatsApp them from Incomplete checkouts." : "অসম্পূর্ণ চেকআউট থেকে ফোন বা WhatsApp করুন।",
+      link: "/admin/checkouts",
+    });
+  if (low)
+    alerts.push({
+      tone: "amber",
+      title: en ? `${low} products are running low` : `${low} টি প্রোডাক্টের স্টক কমে গেছে`,
+      orders: [],
+      hint: en ? "Order more before they run out." : "শেষ হওয়ার আগে আবার আনুন।",
+      link: "/admin/inventory?f=low",
+    });
   return alerts;
 }
 

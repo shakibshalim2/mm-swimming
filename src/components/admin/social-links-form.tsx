@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { SOCIAL_PLATFORMS, type SocialLink } from "@/config/social";
 import { cn } from "@/lib/utils";
 import { Card, inputClass } from "./ui";
+import { useT } from "./prefs";
 import { useAction } from "./use-action";
 
 /** Admin → Settings: a link and an on/off switch for each social network. */
@@ -17,15 +18,16 @@ export function SocialLinksForm({ initial }: { initial: SocialLink[] }) {
     SOCIAL_PLATFORMS.map((p) => initial.find((l) => l.platform === p.id) ?? { platform: p.id, url: "", enabled: false }),
   );
   const { run, pending, busy } = useAction();
+  const t = useT();
   const set = (i: number, patch: Partial<SocialLink>) => setList((l) => l.map((x, k) => (k === i ? { ...x, ...patch } : x)));
 
   return (
     <Card className="p-4 md:p-5">
       <h2 className="flex items-center gap-2 font-bold text-ocean-deep">
-        <Share2 className="size-5 text-ocean" /> Social media
+        <Share2 className="size-5 text-ocean" /> {t("Social media", "সোশ্যাল মিডিয়া")}
       </h2>
       <p className="mt-1 mb-4 font-bangla text-sm text-muted-foreground">
-        লিংক দিয়ে সুইচ চালু করলে আইকনটি ওয়েবসাইটের ফুটার ও Contact পেজে দেখাবে। বন্ধ রাখলে লুকানো থাকবে।
+        {t("Add a link and switch it on to show the icon in the website footer and Contact page. Off keeps it hidden.", "লিংক দিয়ে সুইচ চালু করলে আইকনটি ওয়েবসাইটের ফুটার ও Contact পেজে দেখাবে। বন্ধ রাখলে লুকানো থাকবে।")}
       </p>
       <form
         onSubmit={(e) => {
@@ -60,7 +62,7 @@ export function SocialLinksForm({ initial }: { initial: SocialLink[] }) {
                   checked={l.enabled}
                   disabled={!l.url}
                   onCheckedChange={(enabled) => set(i, { enabled })}
-                  aria-label={`${p.label} ওয়েবসাইটে দেখাও`}
+                  aria-label={t(`Show ${p.label} on the website`, `${p.label} ওয়েবসাইটে দেখাও`)}
                   className="mt-6"
                 />
               </li>
@@ -68,7 +70,7 @@ export function SocialLinksForm({ initial }: { initial: SocialLink[] }) {
           })}
         </ul>
         <Button type="submit" disabled={pending} className="mt-3">
-          {busy("save") ? <Loader2 className="animate-spin" /> : <Save />} Save
+          {busy("save") ? <Loader2 className="animate-spin" /> : <Save />} {t("Save", "সেভ")}
         </Button>
       </form>
     </Card>

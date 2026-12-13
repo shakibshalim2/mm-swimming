@@ -26,6 +26,7 @@ export const SLOT_LAYOUT = [
 
 /** Recommended photo shape per slot, shown to the admin. */
 export const SLOT_HINT = ["চওড়া ছবি (16:10)", "লম্বা ছবি (3:4)", "চারকোনা/চওড়া", "চারকোনা/চওড়া", "চারকোনা/চওড়া", "চওড়া ছবি"];
+export const SLOT_HINT_EN = ["Wide photo (16:10)", "Tall photo (3:4)", "Square/wide", "Square/wide", "Square/wide", "Wide photo"];
 
 /** Saved JSON merged over the defaults; only our own image paths are accepted. */
 export function mergeGallery(raw: unknown): GallerySlot[] {

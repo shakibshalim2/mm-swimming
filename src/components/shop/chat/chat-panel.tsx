@@ -9,7 +9,7 @@ import { useChat } from "./use-chat";
 
 const SUGGESTIONS = ["পুল পরিষ্কারের জন্য কী লাগবে?", "Underwater light এর দাম কত?", "কিভাবে অর্ডার করবো?", "পুল বানাতে চাই"];
 
-export default function ChatPanel({ onClose }: { onClose: () => void }) {
+export default function ChatPanel({ onClose, greeting, whatsapp }: { onClose: () => void; greeting: string | null; whatsapp: string }) {
   const { messages, busy, send, reset } = useChat();
   const [input, setInput] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
@@ -61,7 +61,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
 
       <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto overscroll-contain bg-secondary/40 p-4" aria-live="polite">
         <div className="max-w-[85%] rounded-2xl rounded-tl-sm bg-white p-3 font-bangla text-sm shadow-xs">
-          আসসালামু আলাইকুম! প্রোডাক্ট, দাম, অর্ডার বা পুল সার্ভিস নিয়ে যেকোনো প্রশ্ন করুন।
+          {greeting || "আসসালামু আলাইকুম! প্রোডাক্ট, দাম, অর্ডার বা পুল সার্ভিস নিয়ে যেকোনো প্রশ্ন করুন।"}
         </div>
         {messages.length === 0 && (
           <div className="flex flex-wrap gap-2">
@@ -125,7 +125,7 @@ export default function ChatPanel({ onClose }: { onClose: () => void }) {
         </form>
         <p className="mt-2 text-center text-[0.7rem] text-muted-foreground">
           AI ভুল করতে পারে। নিশ্চিত হতে{" "}
-          <a href={whatsappLink()} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 font-semibold text-whatsapp">
+          <a href={whatsappLink(undefined, whatsapp)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 font-semibold text-whatsapp">
             <WhatsAppIcon className="size-3" /> WhatsApp
           </a>{" "}
           বা {site.phone} এ কল করুন।

@@ -10,7 +10,7 @@ const ChatPanel = dynamic(() => import("./chat-panel"), { ssr: false });
 const HelpPanel = dynamic(() => import("./help-panel"), { ssr: false });
 
 /** Floating bubble: AI chat when a DeepSeek key is set, otherwise the FAQ help panel. */
-export function ChatLauncher({ ai, faqs }: { ai: boolean; faqs: FaqGroup[] }) {
+export function ChatLauncher({ ai, faqs, greeting, whatsapp }: { ai: boolean; faqs: FaqGroup[]; greeting: string | null; whatsapp: string }) {
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const close = useCallback(() => setOpen(false), []);
@@ -36,7 +36,7 @@ export function ChatLauncher({ ai, faqs }: { ai: boolean; faqs: FaqGroup[] }) {
           </span>
         )}
       </button>
-      {loaded && open && (ai ? <ChatPanel onClose={close} /> : <HelpPanel faqs={faqs} onClose={close} />)}
+      {loaded && open && (ai ? <ChatPanel onClose={close} greeting={greeting} whatsapp={whatsapp} /> : <HelpPanel faqs={faqs} onClose={close} greeting={greeting} whatsapp={whatsapp} />)}
     </>
   );
 }

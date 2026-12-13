@@ -3,20 +3,30 @@ import Link from "next/link";
 import { Star } from "lucide-react";
 import { ReviewCard, type AdminReview } from "@/components/admin/reviews/review-card";
 import { Card, PageHeader } from "@/components/admin/ui";
+import { makeT } from "@/lib/admin-i18n";
+import { getAdminLang } from "@/lib/admin-lang";
 import { requirePermissionPage } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { hasPermission } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
+// Reads the login session on every request, so navigations here are not instant
+export const instant = false;
+
 export const metadata: Metadata = { title: "Reviews" };
 
-const TABS = { PENDING: "অপেক্ষমাণ", APPROVED: "অনুমোদিত", HIDDEN: "লুকানো" } as const;
+const TABS = {
+  PENDING: { en: "Waiting", bn: "অপেক্ষমাণ" },
+  APPROVED: { en: "Approved", bn: "অনুমোদিত" },
+  HIDDEN: { en: "Hidden", bn: "লুকানো" },
+} as const;
 type Tab = keyof typeof TABS;
 
 /** Customer product reviews: approve before they show on the website, reply, hide or delete. */
 export default async function ReviewsPage(props: { searchParams: Promise<{ s?: string }> }) {
-  const admin = await requirePermissionPage("reviews");
+  const [admin, lang] = await Promise.all([requirePermissionPage("reviews"), getAdminLang()]);
+  const t = makeT(lang);
   const sp = await props.searchParams;
   const tab: Tab = sp.s && sp.s in TABS ? (sp.s as Tab) : "PENDING";
 
@@ -59,31 +69,36 @@ export default async function ReviewsPage(props: { searchParams: Promise<{ s?: s
   return (
     <>
       <PageHeader
-        title="Reviews"
-        description="ডেলিভারি পাওয়া কাস্টমাররা অ্যাকাউন্ট থেকে রিভিউ দেন। অনুমোদন দিলে প্রোডাক্ট পেজে ও Google-এ স্টার দেখাবে।"
+        title={t("Reviews", "রিভিউ")}
+        description={t(
+          "Customers with a delivered order review from their account. Once approved, stars show on the product page and in Google.",
+          "ডেলিভারি পাওয়া কাস্টমাররা অ্যাকাউন্ট থেকে রিভিউ দেন। অনুমোদন দিলে প্রোডাক্ট পেজে ও Google-এ স্টার দেখাবে।",
+        )}
         actions={
           avg._avg.rating ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-semibold ring-1 ring-border">
-              <Star className="size-4 fill-amber-400 text-amber-400" /> গড় {avg._avg.rating.toFixed(1)} / ৫
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-sm font-semibold ring-1 ring-border">
+              <Star className="size-4 fill-amber-400 text-amber-400" /> {t("Average", "গড়")} {avg._avg.rating.toFixed(1)} / {t("5", "৫")}
             </span>
           ) : null
         }
       />
-      <nav className="mb-4 flex gap-2 overflow-x-auto [scrollbar-width:none]" aria-label="Review status">
+      <nav className="mb-4 flex gap-2 overflow-x-auto [scrollbar-width:none]" aria-label={t("Review status", "রিভিউয়ের অবস্থা")}>
         {(Object.keys(TABS) as Tab[]).map((k) => (
           <Link
             key={k}
             href={k === "PENDING" ? "/admin/reviews" : `/admin/reviews?s=${k}`}
             aria-current={tab === k ? "page" : undefined}
-            className={cn("shrink-0 rounded-full px-4 py-2 text-sm font-semibold", tab === k ? "bg-ocean text-white" : "bg-white ring-1 ring-border hover:ring-ocean/40")}
+            className={cn("shrink-0 rounded-full px-4 py-2 text-sm font-semibold", tab === k ? "bg-ocean text-white" : "bg-card ring-1 ring-border hover:ring-ocean/40")}
           >
-            {TABS[k]} <span className="opacity-70">({countOf(k)})</span>
+            {TABS[k][lang]} <span className="opacity-70">({countOf(k)})</span>
           </Link>
         ))}
       </nav>
       {items.length === 0 ? (
         <Card className="p-10 text-center font-bangla text-muted-foreground">
-          {tab === "PENDING" ? "নতুন কোনো রিভিউ নেই। অর্ডার ডেলিভারি হলে কাস্টমারকে SMS-এ রিভিউ দিতে বলা হয়।" : "এখানে কোনো রিভিউ নেই।"}
+          {tab === "PENDING"
+            ? t("No new reviews. When an order is delivered the customer is asked for a review by SMS.", "নতুন কোনো রিভিউ নেই। অর্ডার ডেলিভারি হলে কাস্টমারকে SMS-এ রিভিউ দিতে বলা হয়।")
+            : t("No reviews here.", "এখানে কোনো রিভিউ নেই।")}
         </Card>
       ) : (
         <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">

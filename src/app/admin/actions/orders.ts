@@ -11,8 +11,12 @@ import { ensureCustomer } from "@/lib/customer-auth";
 import { prisma } from "@/lib/db";
 import { normalizeBdPhone } from "@/lib/format";
 import { steadfastReady } from "@/lib/integrations";
+import { getT } from "@/lib/admin-lang";
 import { newOrderNumber, newPublicToken } from "@/lib/orders";
-import { sendDeliveredSms, sendOrderPlacedSms } from "@/lib/sms";
+import { STATUS_EVENT } from "@/lib/order-messages/config";
+import { sendOrderMessage } from "@/lib/order-messages/send";
+import { changeOrderStatus } from "@/lib/order-status";
+import { reserveStock, restoreStock } from "@/lib/stock";
 import {
   createSteadfastBulk,
   createSteadfastOrder,
@@ -31,25 +35,31 @@ function parseIds(ids: unknown): number[] | ActionResult {
   return parsed.success ? parsed.data : { ok: false, message: parsed.error.issues[0].message };
 }
 
-export async function setOrdersStatus(ids: unknown, status: unknown): Promise<ActionResult> {
+export async function setOrdersStatus(ids: unknown, status: unknown, note?: unknown): Promise<ActionResult> {
   const admin = await requirePermission("orders");
   if (!admin) return { ok: false, message: NO_ACCESS_MESSAGE };
+  const t = await getT();
   const list = parseIds(ids);
   if (!Array.isArray(list)) return list;
   const s = statusSchema.safeParse(status);
-  if (!s.success) return { ok: false, message: "Invalid status" };
+  if (!s.success) return { ok: false, message: t("Invalid status", "ভুল স্ট্যাটাস") };
+  const why = typeof note === "string" ? note.trim().slice(0, 300) : "";
 
   const before = await prisma.order.findMany({ where: { id: { in: list } }, select: { orderNumber: true, status: true } });
-  const { count } = await prisma.order.updateMany({ where: { id: { in: list } }, data: { status: s.data } });
-  if (s.data === "DELIVERED") after(() => sendDeliveredSms(list).catch((e) => console.error("delivered SMS failed", e)));
+  const r = await changeOrderStatus(list, s.data, { by: admin.name, note: why || null });
   refresh();
-  await logActivity(admin, {
-    action: "order.status",
-    section: "orders",
-    summary: `${count} টি অর্ডারের স্ট্যাটাস ${s.data} করেছেন: ${listNames(before.map((o) => o.orderNumber))}`,
-    details: { status: s.data, orders: before.map((o) => ({ order: o.orderNumber, from: o.status })) },
-  });
-  return { ok: true, message: `${count} টি অর্ডার ${s.data} করা হয়েছে` };
+  if (r.changed.length) {
+    await logActivity(admin, {
+      action: "order.status",
+      section: "orders",
+      summary: `${r.changed.length} টি অর্ডারের স্ট্যাটাস ${s.data} করেছেন: ${listNames(r.changed)}`,
+      details: { status: s.data, note: why || undefined, orders: before.filter((o) => r.changed.includes(o.orderNumber)).map((o) => ({ order: o.orderNumber, from: o.status })) },
+    });
+  }
+  const locked = r.skipped.filter((x) => x.reason === "cancelled").length;
+  const parts = [t(`${r.changed.length} orders set to ${s.data}`, `${r.changed.length} টি অর্ডার ${s.data} করা হয়েছে`)];
+  if (locked) parts.push(t(`${locked} cancelled orders cannot be reopened`, `${locked} টি বাতিল অর্ডার আর বদলানো যায় না`));
+  return { ok: r.changed.length > 0, message: parts.join(", ") };
 }
 
 export async function deleteOrders(ids: unknown): Promise<ActionResult> {
@@ -57,19 +67,32 @@ export async function deleteOrders(ids: unknown): Promise<ActionResult> {
   if (!admin) return { ok: false, message: NO_ACCESS_MESSAGE };
   const list = parseIds(ids);
   if (!Array.isArray(list)) return list;
-  const doomed = await prisma.order.findMany({
+  const t = await getT();
+  const found = await prisma.order.findMany({
     where: { id: { in: list } },
-    select: { orderNumber: true, customerName: true, phone: true, total: true, status: true },
+    select: { id: true, orderNumber: true, customerName: true, phone: true, total: true, status: true, consignmentId: true, paidAmount: true, stockReserved: true, items: { select: { productId: true, variantId: true, quantity: true } } },
   });
-  const { count } = await prisma.order.deleteMany({ where: { id: { in: list } } });
+  // Only orders that never went anywhere: Pending or Cancelled, not with the courier, no money taken
+  const doomed = found.filter((o) => (o.status === "PENDING" || o.status === "CANCELLED") && !o.consignmentId && o.paidAmount === 0);
+  const kept = found.length - doomed.length;
+  if (!doomed.length) {
+    return { ok: false, message: t("Only Pending or Cancelled orders that are not with the courier and have no payment can be deleted", "শুধু Pending বা Cancelled, কুরিয়ারে না যাওয়া ও টাকা জমা না হওয়া অর্ডার মোছা যায়") };
+  }
+  const { count } = await prisma.$transaction(async (tx) => {
+    for (const o of doomed) if (o.stockReserved) await restoreStock(tx, o.items);
+    return tx.order.deleteMany({ where: { id: { in: doomed.map((o) => o.id) } } });
+  });
   refresh();
   await logActivity(admin, {
     action: "order.delete",
     section: "orders",
     summary: `${count} টি অর্ডার ডিলিট করেছেন: ${listNames(doomed.map((o) => o.orderNumber))}`,
-    details: { orders: doomed },
+    details: { orders: doomed.map((o) => ({ order: o.orderNumber, customer: o.customerName, phone: o.phone, total: o.total, status: o.status })) },
   });
-  return { ok: true, message: `${count} টি অর্ডার ডিলিট করা হয়েছে` };
+  return {
+    ok: true,
+    message: t(`${count} orders deleted`, `${count} টি অর্ডার ডিলিট করা হয়েছে`) + (kept ? t(`, ${kept} kept (sent, paid or in progress)`, `, ${kept} টি রাখা হলো (পাঠানো, টাকা জমা বা চলমান)`) : ""),
+  };
 }
 
 function toSteadfast(order: {
@@ -82,6 +105,7 @@ function toSteadfast(order: {
   zoneName: string;
   cityName: string;
   total: number;
+  paidAmount: number;
   note: string | null;
   items: { productName: string; variantName: string | null; quantity: number }[];
 }): SteadfastOrder {
@@ -101,7 +125,8 @@ function toSteadfast(order: {
     recipient_name: order.customerName.slice(0, 100),
     recipient_phone: order.phone,
     recipient_address: address,
-    cod_amount: order.total,
+    // The courier collects only what is still due (advance already paid is left out)
+    cod_amount: Math.max(0, order.total - order.paidAmount),
     note: order.note?.replace(/\s+/g, " ").trim().slice(0, 250) || undefined,
     item_description: items,
     ...(order.email ? { recipient_email: order.email } : {}),
@@ -135,12 +160,14 @@ export async function sendToSteadfast(ids: unknown): Promise<ActionResult> {
     payloads.length === 1 ? [await createSteadfastOrder(payloads[0])] : await createSteadfastBulk(payloads);
 
   let sent = 0;
+  const sentIds: number[] = [];
   const errors: string[] = [];
   for (const result of results) {
     const order = eligible.find((o) => o.orderNumber === result.invoice);
     if (!order) continue;
     if (result.ok) {
       sent++;
+      sentIds.push(order.id);
       await prisma.order.update({
         where: { id: order.id },
         data: {
@@ -150,7 +177,6 @@ export async function sendToSteadfast(ids: unknown): Promise<ActionResult> {
           courierStatus: result.status,
           courierError: null,
           sentToCourierAt: new Date(),
-          status: "SHIPPED",
         },
       });
     } else {
@@ -159,6 +185,7 @@ export async function sendToSteadfast(ids: unknown): Promise<ActionResult> {
     }
   }
 
+  if (sentIds.length) await changeOrderStatus(sentIds, "SHIPPED", { by: admin.name, note: "Steadfast" });
   await logActivity(admin, {
     action: "order.courier_send",
     section: "orders",
@@ -186,7 +213,7 @@ export async function syncCourierStatus(ids: unknown): Promise<ActionResult> {
   if (orders.length === 0) return { ok: false, message: "সিলেক্ট করা অর্ডারের কোনোটি Steadfast-এ পাঠানো হয়নি" };
 
   let updated = 0;
-  const delivered: number[] = [];
+  const moves = new Map<OrderStatus, number[]>();
   const errors: string[] = [];
   // A few requests at a time to stay gentle on the courier API
   for (let i = 0; i < orders.length; i += 5) {
@@ -195,19 +222,16 @@ export async function syncCourierStatus(ids: unknown): Promise<ActionResult> {
         try {
           const courierStatus = await getSteadfastStatus(o.consignmentId!);
           const status = mapSteadfastStatus(courierStatus);
-          await prisma.order.update({
-            where: { id: o.id },
-            data: { courierStatus, courierError: null, ...(status ? { status } : {}) },
-          });
+          await prisma.order.update({ where: { id: o.id }, data: { courierStatus, courierError: null, courierUpdatedAt: new Date() } });
           updated++;
-          if (status === "DELIVERED") delivered.push(o.id);
+          if (status) moves.set(status, [...(moves.get(status) ?? []), o.id]);
         } catch (err) {
           errors.push(`${o.orderNumber}: ${err instanceof Error ? err.message : "failed"}`);
         }
       }),
     );
   }
-  if (delivered.length) after(() => sendDeliveredSms(delivered).catch((e) => console.error("delivered SMS failed", e)));
+  for (const [status, list] of moves) await changeOrderStatus(list, status, { by: "Steadfast" });
   refresh();
   await logActivity(admin, {
     action: "order.courier_sync",
@@ -243,19 +267,33 @@ const orderUpdateSchema = z.object({
   courier: z.string().trim().max(50, "Courier নাম অনেক বড়"),
   trackingCode: z.string().trim().max(100, "Tracking code অনেক বড়"),
   consignmentId: z.string().trim().max(100, "Consignment ID অনেক বড়"),
+  paymentStatus: z.enum(["UNPAID", "PARTIAL", "PAID"]),
+  paidAmount: z.number("জমা টাকা সংখ্যায় লিখুন").int().min(0, "জমা টাকা ০ বা বেশি").max(1_000_000_000),
+  paymentRef: z.string().trim().max(100, "Transaction reference অনেক বড়"),
+  cancelReason: z.string().trim().max(300, "কারণ ৩০০ অক্ষরের মধ্যে লিখুন"),
 });
 
 export async function updateOrder(input: unknown): Promise<ActionResult> {
   const admin = await requirePermission("orders");
   if (!admin) return { ok: false, message: NO_ACCESS_MESSAGE };
+  const t = await getT();
   const parsed = orderUpdateSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
   const d = parsed.data;
 
   const existing = await prisma.order.findUnique({ where: { id: d.id } });
-  if (!existing) return { ok: false, message: "অর্ডার পাওয়া যায়নি" };
+  if (!existing) return { ok: false, message: t("Order not found", "অর্ডার পাওয়া যায়নি") };
   if (d.discount > existing.subtotal) {
-    return { ok: false, message: "ডিসকাউন্ট প্রোডাক্টের মোট দামের চেয়ে বেশি হতে পারে না" };
+    return { ok: false, message: t("The discount cannot be more than the products' total", "ডিসকাউন্ট প্রোডাক্টের মোট দামের চেয়ে বেশি হতে পারে না") };
+  }
+  if (existing.status === "CANCELLED" && d.status !== "CANCELLED") {
+    return { ok: false, message: t("A cancelled order cannot be reopened. Make a new order instead.", "বাতিল অর্ডার আর চালু করা যায় না। প্রয়োজনে নতুন অর্ডার করুন।") };
+  }
+  const total = existing.subtotal - d.discount + d.deliveryFee;
+  // Paid means everything; unpaid means nothing; partial must be in between
+  const paidAmount = d.paymentStatus === "PAID" ? total : d.paymentStatus === "UNPAID" ? 0 : d.paidAmount;
+  if (d.paymentStatus === "PARTIAL" && (paidAmount <= 0 || paidAmount >= total)) {
+    return { ok: false, message: t("For a partial payment, enter an amount above 0 and below the total", "আংশিক পেমেন্টে ০-এর বেশি আর মোট টাকার কম অঙ্ক লিখুন") };
   }
 
   const data = {
@@ -268,17 +306,21 @@ export async function updateOrder(input: unknown): Promise<ActionResult> {
     address: d.address,
     note: d.note || null,
     adminNote: d.adminNote || null,
-    status: d.status,
     deliveryFee: d.deliveryFee,
     discount: d.discount,
-    total: existing.subtotal - d.discount + d.deliveryFee,
+    total,
     courier: d.courier || null,
     trackingCode: d.trackingCode || null,
     consignmentId: d.consignmentId || null,
+    paymentStatus: d.paymentStatus,
+    paidAmount,
+    paymentRef: d.paymentRef || null,
   };
   await prisma.order.update({ where: { id: d.id }, data });
-  if (d.status === "DELIVERED" && existing.status !== "DELIVERED") after(() => sendDeliveredSms([d.id]).catch((e) => console.error("delivered SMS failed", e)));
-  const changed = changes(existing, data);
+  if (d.status !== existing.status) {
+    await changeOrderStatus([d.id], d.status, { by: admin.name, note: d.status === "CANCELLED" ? d.cancelReason : null });
+  }
+  const changed = changes(existing, { ...data, status: d.status });
   if (changed) {
     await logActivity(admin, {
       action: "order.update",
@@ -289,7 +331,7 @@ export async function updateOrder(input: unknown): Promise<ActionResult> {
     });
   }
   refresh();
-  return { ok: true, message: "অর্ডার আপডেট হয়েছে" };
+  return { ok: true, message: t("Order updated", "অর্ডার আপডেট হয়েছে") };
 }
 
 const manualOrderSchema = z.object({
@@ -343,7 +385,7 @@ export async function createManualOrder(input: unknown): Promise<ActionResult & 
     where: { id: { in: d.items.map((i) => i.productId) } },
     include: { variants: true, images: { orderBy: { sortOrder: "asc" }, take: 1 } },
   });
-  const lines = [];
+  const lines: { productId: number; variantId: number | null; productName: string; variantName: string | null; imageUrl: string | null; unitPrice: number; unitCost: number | null; quantity: number; lineTotal: number }[] = [];
   for (const item of d.items) {
     const product = products.find((p) => p.id === item.productId);
     if (!product) return { ok: false, message: "একটি প্রোডাক্ট পাওয়া যায়নি, পেজ রিফ্রেশ করুন" };
@@ -375,7 +417,10 @@ export async function createManualOrder(input: unknown): Promise<ActionResult & 
 
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      const order = await prisma.order.create({
+      const order = await prisma.$transaction(async (tx) => {
+        // Staff orders take what is in stock and stop at zero (staff know what they have)
+        await reserveStock(tx, lines, { strict: false });
+        return tx.order.create({
         data: {
           orderNumber: newOrderNumber(),
           publicToken: newPublicToken(),
@@ -394,8 +439,11 @@ export async function createManualOrder(input: unknown): Promise<ActionResult & 
           discount: d.discount,
           deliveryFee: d.deliveryFee,
           total,
+          stockReserved: true,
           items: { create: lines },
+          history: { create: { status: d.status, by: admin.name, note: d.source } },
         },
+      });
       });
       await logActivity(admin, {
         action: "order.create",
@@ -408,8 +456,8 @@ export async function createManualOrder(input: unknown): Promise<ActionResult & 
       const made = { id: order.id, phone: order.phone, name: order.customerName, status: order.status };
       after(async () => {
         await ensureCustomer(made.phone, made.name).catch((e) => console.error("ensureCustomer failed", e));
-        if (made.status === "DELIVERED") await sendDeliveredSms([made.id]).catch(() => {});
-        else if (made.status !== "CANCELLED") await sendOrderPlacedSms(made.id).catch((e) => console.error("order SMS failed", e));
+        // A phone order the staff already confirmed gets the "confirmed" text, otherwise "received"
+        await sendOrderMessage(made.id, STATUS_EVENT[made.status] === "ORDER_CONFIRMED" ? "ORDER_CONFIRMED" : "ORDER_PLACED");
       });
       refresh();
       return { ok: true, message: `অর্ডার ${order.orderNumber} তৈরি হয়েছে`, id: order.id };

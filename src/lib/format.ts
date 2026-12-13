@@ -50,3 +50,6 @@ export function normalizeBdPhone(input: string): string | null {
   if (/^1[3-9]\d{8}$/.test(local)) local = `0${local}`;
   return /^01[3-9]\d{8}$/.test(local) ? local : null;
 }
+
+/** True when the date has already gone by (e.g. a refund or quote deadline). */
+export const isPast = (d: Date | null | undefined): boolean => !!d && d.getTime() < Date.now();

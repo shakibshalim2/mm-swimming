@@ -8,6 +8,7 @@ import { ChatLauncher } from "./chat-launcher";
 export async function ChatWidget() {
   await connection();
   const faqs = await withSettings(await getFaqGroups());
-  const { aiChat } = await getSettings();
-  return <ChatLauncher ai={aiChat} faqs={faqs} />;
+  const { aiChat, chatEnabled, chatGreeting, chatWhatsapp } = await getSettings();
+  if (!chatEnabled) return null;
+  return <ChatLauncher ai={aiChat} faqs={faqs} greeting={chatGreeting} whatsapp={chatWhatsapp} />;
 }

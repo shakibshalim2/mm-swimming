@@ -32,6 +32,11 @@ model Product {
   name             String
   slug             String           @unique
   shortDescription String?
+  // Search engine title/description (empty = made from the name and description)
+  seoTitle         String?
+  seoDescription   String?
+  // Link to a PDF datasheet / manual shown on the product page
+  datasheetUrl     String?
   description      String           @default("")
   // Regular price
   price            Int
@@ -157,6 +162,18 @@ model Order {
   placedSmsAt      DateTime?
   deliveredSmsAt   DateTime?
 
+  // Payment: UNPAID (cash on delivery), PARTIAL (advance taken) or PAID
+  paymentStatus String  @default("UNPAID")
+  // Taka already received before delivery (advance / bKash / bank)
+  paidAmount    Int     @default(0)
+  paymentRef    String?
+  // Stock was taken for this order (given back once on cancel or return)
+  stockReserved Boolean @default(false)
+  cancelReason  String?
+
+  history  OrderStatusHistory[]
+  returns  OrderReturn[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -183,6 +200,7 @@ model OrderItem {
   quantity    Int
   lineTotal   Int
   review      ProductReview?
+  returnItems OrderReturnItem[]
 
   @@index([orderId])
   @@index([productId])
@@ -261,6 +279,18 @@ model SiteSetting {
   // Shown on product cards and pages, e.g. "১–২ দিন" (empty = built-in default)
   deliveryTimeInside       String?
   deliveryTimeOutside      String?
+  // Printed on invoices
+  legalName                String?
+  tradeLicense             String?
+  tinNumber                String?
+  binNumber                String?
+  hotline                  String?
+  // Website chat bubble (Admin → Website chat)
+  chatEnabled              Boolean  @default(true)
+  chatGreeting             String?
+  chatWhatsapp             String?
+  // Extra facts the AI assistant should know (warranty, installation, working hours…)
+  chatExtraInfo            String?
   updatedAt                DateTime @updatedAt
 }
 
@@ -297,9 +327,12 @@ enum AdminRole {
   STAFF
 }
 
+/// Quotation pipeline: NEW → CONTACTED (under review) → QUOTED → WON, or CLOSED (lost / not needed)
 enum InquiryStatus {
   NEW
   CONTACTED
+  QUOTED
+  WON
   CLOSED
 }
 
@@ -314,6 +347,14 @@ model Inquiry {
   message   String
   status    InquiryStatus @default(NEW)
   adminNote String?
+  // Quotation details (Admin → Quotations)
+  company         String?
+  // WEBSITE (contact form) or PHONE / WHATSAPP / OFFICE (added by staff)
+  source          String    @default("WEBSITE")
+  quoteAmount     Int?
+  quoteValidUntil DateTime?
+  // Link to the quotation PDF (Google Drive etc.)
+  quoteLink       String?
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 
@@ -480,5 +521,98 @@ model SmsLog {
   orderId   Int?
   createdAt DateTime @default(now())
 
+  @@index([orderId])
   @@index([createdAt])
+}
+
+/// Every status an order went through: when, by whom, and why
+model OrderStatusHistory {
+  id        Int         @id @default(autoincrement())
+  orderId   Int
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status    OrderStatus
+  note      String?
+  // Admin name, "Customer", "Steadfast" or "System"
+  by        String?
+  createdAt DateTime    @default(now())
+
+  @@index([orderId, createdAt])
+}
+
+/// Text of the SMS a customer gets at each order step (Admin → Messages)
+model MessageTemplate {
+  event     String   @id
+  enabled   Boolean  @default(true)
+  body      String
+  updatedAt DateTime @updatedAt
+}
+
+/// Goods that came back, and the money paid back for them
+model OrderReturn {
+  id           Int               @id @default(autoincrement())
+  reference    String            @unique
+  orderId      Int
+  order        Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reason       String
+  note         String?
+  refundAmount Int               @default(0)
+  // NONE (nothing to pay back), DUE or PAID
+  refundStatus String            @default("NONE")
+  refundMethod String?
+  refundRef    String?
+  refundDueAt  DateTime?
+  refundedAt   DateTime?
+  createdBy    String
+  createdAt    DateTime          @default(now())
+  items        OrderReturnItem[]
+
+  @@index([orderId])
+  @@index([refundStatus, refundDueAt])
+}
+
+model OrderReturnItem {
+  id          Int         @id @default(autoincrement())
+  returnId    Int
+  return      OrderReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  orderItemId Int
+  orderItem   OrderItem   @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  quantity    Int
+  // Good condition: put back into stock
+  restocked   Boolean     @default(false)
+
+  @@index([returnId])
+  @@index([orderItemId])
+}
+
+/// Someone typed a phone number at checkout but did not finish the order
+model CheckoutDraft {
+  id          Int      @id @default(autoincrement())
+  phone       String   @unique
+  name        String   @default("")
+  location    String   @default("")
+  // [{ productId, variantId, name, quantity, price }]
+  items       Json
+  total       Int
+  // OPEN, CONTACTED, DISMISSED or ORDERED
+  status      String   @default("OPEN")
+  note        String?
+  orderNumber String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status, updatedAt])
+}
+
+/// An offer SMS sent to many customers at once
+model PromoSms {
+  id        Int      @id @default(autoincrement())
+  message   String
+  // ALL, DELIVERED (bought before) or RECENT (ordered in the last 90 days)
+  audience  String
+  couponCode String?
+  total     Int      @default(0)
+  sent      Int      @default(0)
+  failed    Int      @default(0)
+  createdBy String
+  createdAt DateTime @default(now())
 }

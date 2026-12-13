@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ConfirmButton } from "./confirm-button";
 import { showResult } from "./orders-table";
+import { useT } from "./prefs";
 import { Card, inputClass, labelClass } from "./ui";
 
 type Status = {
@@ -39,12 +40,12 @@ function State({ ok, yes, no }: { ok: boolean; yes: string; no: string }) {
   );
 }
 
-async function copy(text: string) {
+async function copy(text: string, t: (en: string, bn: string) => string) {
   try {
     await navigator.clipboard.writeText(text);
-    toast.success("কপি হয়েছে");
+    toast.success(t("Copied", "কপি হয়েছে"));
   } catch {
-    toast.error("কপি করা যায়নি, হাতে সিলেক্ট করে কপি করুন");
+    toast.error(t("Could not copy. Select the text and copy it by hand.", "কপি করা যায়নি, হাতে সিলেক্ট করে কপি করুন"));
   }
 }
 
@@ -53,6 +54,7 @@ export function IntegrationsPanel({ status, webhookUrl, canRemove }: { status: S
   const [token, setToken] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [running, setRunning] = useState<string | null>(null);
+  const t = useT();
 
   const run = <T extends ActionResult>(name: string, fn: () => Promise<T>, after?: (r: T) => void) => {
     setRunning(name);
@@ -62,7 +64,7 @@ export function IntegrationsPanel({ status, webhookUrl, canRemove }: { status: S
         showResult(r);
         if (r.ok) after?.(r);
       } catch {
-        toast.error("কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।");
+        toast.error(t("Something went wrong. Please try again.", "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।"));
       } finally {
         setRunning(null);
       }
@@ -74,7 +76,7 @@ export function IntegrationsPanel({ status, webhookUrl, canRemove }: { status: S
     <div className="space-y-6">
       {status.unreadable && (
         <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          আগের সেভ করা কিছু key পড়া যাচ্ছে না (server-এর AUTH_SECRET পরিবর্তন হয়েছে)। key গুলো আবার বসান।
+          {t("Some saved keys cannot be read (the server's AUTH_SECRET changed). Please enter them again.", "আগের সেভ করা কিছু key পড়া যাচ্ছে না (server-এর AUTH_SECRET পরিবর্তন হয়েছে)। key গুলো আবার বসান।")}
         </p>
       )}
 
@@ -83,10 +85,13 @@ export function IntegrationsPanel({ status, webhookUrl, canRemove }: { status: S
         <Card className="p-4 md:p-5">
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-bold text-ocean-deep">Steadfast Courier API</h2>
-            <State ok={status.steadfastReady} yes="Connected" no="সেট করা নেই" />
+            <State ok={status.steadfastReady} yes={t("Connected", "সংযুক্ত")} no={t("Not set", "সেট করা নেই")} />
           </div>
           <p className="mb-4 text-sm text-muted-foreground">
-            Steadfast merchant panel → API থেকে API Key ও Secret Key কপি করে এখানে বসান। এরপর Orders থেকে এক ক্লিকে / bulk-এ পার্সেল পাঠানো যাবে।
+            {t(
+              "Copy the API Key and Secret Key from Steadfast merchant panel → API and paste them here. Then Orders can send parcels in one click or in bulk.",
+              "Steadfast merchant panel → API থেকে API Key ও Secret Key কপি করে এখানে বসান। এরপর Orders থেকে এক ক্লিকে / bulk-এ পার্সেল পাঠানো যাবে।",
+            )}
           </p>
           <form
             className="space-y-3"
@@ -97,7 +102,7 @@ export function IntegrationsPanel({ status, webhookUrl, canRemove }: { status: S
           >
             <div>
               <label className={labelClass} htmlFor="sf-api">
-                API Key {status.steadfastApiKey && <span className="font-mono normal-case text-muted-foreground">(সেভ করা: {status.steadfastApiKey})</span>}
+                API Key {status.steadfastApiKey && <span className="font-mono normal-case text-muted-foreground">({t("saved", "সেভ করা")}: {status.steadfastApiKey})</span>}
               </label>
               <input
                 id="sf-api"
@@ -107,13 +112,13 @@ export function IntegrationsPanel({ status, webhookUrl, canRemove }: { status: S
                 maxLength={200}
                 value={keys.apiKey}
                 onChange={(e) => setKeys({ ...keys, apiKey: e.target.value.trim() })}
-                placeholder={status.steadfastApiKey ? "নতুন key দিলে পুরোনোটা বদলে যাবে" : "API Key"}
+                placeholder={status.steadfastApiKey ? t("A new key replaces the old one", "নতুন key দিলে পুরোনোটা বদলে যাবে") : "API Key"}
                 className={cn(inputClass, "font-mono")}
               />
             </div>
             <div>
               <label className={labelClass} htmlFor="sf-secret">
-                Secret Key {status.steadfastSecretKey && <span className="font-mono normal-case text-muted-foreground">(সেভ করা: {status.steadfastSecretKey})</span>}
+                Secret Key {status.steadfastSecretKey && <span className="font-mono normal-case text-muted-foreground">({t("saved", "সেভ করা")}: {status.steadfastSecretKey})</span>}
               </label>
               <input
                 id="sf-secret"
@@ -123,26 +128,26 @@ export function IntegrationsPanel({ status, webhookUrl, canRemove }: { status: S
                 maxLength={200}
                 value={keys.secretKey}
                 onChange={(e) => setKeys({ ...keys, secretKey: e.target.value.trim() })}
-                placeholder={status.steadfastSecretKey ? "নতুন key দিলে পুরোনোটা বদলে যাবে" : "Secret Key"}
+                placeholder={status.steadfastSecretKey ? t("A new key replaces the old one", "নতুন key দিলে পুরোনোটা বদলে যাবে") : "Secret Key"}
                 className={cn(inputClass, "font-mono")}
               />
             </div>
             <div className="flex flex-wrap gap-2 pt-1">
               <Button type="submit" disabled={pending || (!keys.apiKey && !keys.secretKey)}>
-                {spin("save", <Save />)} Save keys
+                {spin("save", <Save />)} {t("Save keys", "key সেভ করুন")}
               </Button>
               <Button type="button" variant="outline" disabled={pending || !status.steadfastReady} onClick={() => run("test", testSteadfast)}>
-                {spin("test", <Wallet />)} Test connection
+                {spin("test", <Wallet />)} {t("Test connection", "সংযোগ যাচাই")}
               </Button>
               {canRemove && (status.steadfastApiKey || status.steadfastSecretKey) && (
                 <ConfirmButton
-                  title="Steadfast key মুছে ফেলবেন?"
-                  description="মুছে ফেললে Orders থেকে Steadfast-এ পার্সেল পাঠানো বন্ধ হয়ে যাবে।"
+                  title={t("Remove the Steadfast keys?", "Steadfast key মুছে ফেলবেন?")}
+                  description={t("Orders will no longer be able to send parcels to Steadfast.", "মুছে ফেললে Orders থেকে Steadfast-এ পার্সেল পাঠানো বন্ধ হয়ে যাবে।")}
                   onConfirm={() => run("remove", removeSteadfastKeys)}
                   disabled={pending}
                   variant="outline"
                 >
-                  <Trash2 /> Remove
+                  <Trash2 /> {t("Remove", "মুছুন")}
                 </ConfirmButton>
               )}
             </div>
@@ -152,18 +157,21 @@ export function IntegrationsPanel({ status, webhookUrl, canRemove }: { status: S
         {/* Webhook */}
         <Card className="p-4 md:p-5">
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-bold text-ocean-deep">Steadfast auto status (webhook)</h2>
-            <State ok={status.webhookReady} yes="Token সেট করা আছে" no="Token নেই" />
+            <h2 className="font-bold text-ocean-deep">{t("Steadfast auto status (webhook)", "Steadfast অটো স্ট্যাটাস (webhook)")}</h2>
+            <State ok={status.webhookReady} yes={t("Token is set", "Token সেট করা আছে")} no={t("No token", "Token নেই")} />
           </div>
           <p className="mb-4 text-sm text-muted-foreground">
-            পার্সেল ডেলিভারি বা রিটার্ন হলে অর্ডারের স্ট্যাটাস নিজে থেকে আপডেট হবে। Steadfast panel → Webhook-এ নিচের URL ও token বসান।
+            {t(
+              "When a parcel is delivered or returned, the order status updates by itself. Put the URL and token below into Steadfast panel → Webhook.",
+              "পার্সেল ডেলিভারি বা রিটার্ন হলে অর্ডারের স্ট্যাটাস নিজে থেকে আপডেট হবে। Steadfast panel → Webhook-এ নিচের URL ও token বসান।",
+            )}
           </p>
           <div className="space-y-3">
             <div>
               <span className={labelClass}>Callback URL</span>
               <div className="flex gap-2">
                 <code className="min-w-0 flex-1 truncate rounded-md border bg-muted/50 px-3 py-2 text-xs">{webhookUrl}</code>
-                <Button type="button" size="sm" variant="outline" className="h-9" onClick={() => copy(webhookUrl)} aria-label="Copy URL">
+                <Button type="button" size="sm" variant="outline" className="h-9" onClick={() => copy(webhookUrl, t)} aria-label={t("Copy URL", "URL কপি")}>
                   <Copy />
                 </Button>
               </div>
@@ -172,10 +180,10 @@ export function IntegrationsPanel({ status, webhookUrl, canRemove }: { status: S
               <span className={labelClass}>Auth token</span>
               <div className="flex gap-2">
                 <code className="min-w-0 flex-1 truncate rounded-md border bg-muted/50 px-3 py-2 font-mono text-xs">
-                  {token ?? status.steadfastWebhookToken ?? "— এখনো তৈরি হয়নি —"}
+                  {token ?? status.steadfastWebhookToken ?? t("— not created yet —", "— এখনো তৈরি হয়নি —")}
                 </code>
                 {token ? (
-                  <Button type="button" size="sm" variant="outline" className="h-9" onClick={() => copy(token)} aria-label="Copy token">
+                  <Button type="button" size="sm" variant="outline" className="h-9" onClick={() => copy(token, t)} aria-label={t("Copy token", "token কপি")}>
                     <Copy />
                   </Button>
                 ) : (
@@ -188,7 +196,7 @@ export function IntegrationsPanel({ status, webhookUrl, canRemove }: { status: S
                       disabled={pending}
                       onClick={() => run("reveal", revealWebhookToken, (r) => setToken(r.token ?? null))}
                     >
-                      {spin("reveal", <Eye />)} Show
+                      {spin("reveal", <Eye />)} {t("Show", "দেখুন")}
                     </Button>
                   )
                 )}
@@ -196,18 +204,18 @@ export function IntegrationsPanel({ status, webhookUrl, canRemove }: { status: S
             </div>
             {status.webhookReady ? (
               <ConfirmButton
-                title="নতুন token তৈরি করবেন?"
-                description="পুরোনো token সাথে সাথে বন্ধ হয়ে যাবে। নতুন token টি Steadfast panel-এ আবার বসাতে হবে।"
-                confirmLabel="Generate"
+                title={t("Create a new token?", "নতুন token তৈরি করবেন?")}
+                description={t("The old token stops working at once. Put the new token into the Steadfast panel again.", "পুরোনো token সাথে সাথে বন্ধ হয়ে যাবে। নতুন token টি Steadfast panel-এ আবার বসাতে হবে।")}
+                confirmLabel={t("Generate", "তৈরি করুন")}
                 onConfirm={() => run("gen", generateWebhookToken, (r) => setToken(r.token ?? null))}
                 disabled={pending}
                 variant="outline"
               >
-                <RefreshCw /> New token
+                <RefreshCw /> {t("New token", "নতুন token")}
               </ConfirmButton>
             ) : (
               <Button type="button" disabled={pending} onClick={() => run("gen", generateWebhookToken, (r) => setToken(r.token ?? null))}>
-                {spin("gen", <KeyRound />)} Generate token
+                {spin("gen", <KeyRound />)} {t("Generate token", "token তৈরি করুন")}
               </Button>
             )}
           </div>
@@ -215,10 +223,10 @@ export function IntegrationsPanel({ status, webhookUrl, canRemove }: { status: S
       </div>
 
       <Card className="p-4 text-sm text-muted-foreground md:p-5">
-        <p className="font-semibold text-foreground">Meta Pixel ও Google Tag Manager</p>
+        <p className="font-semibold text-foreground">{t("Meta Pixel and Google Tag Manager", "Meta Pixel ও Google Tag Manager")}</p>
         <p className="mt-1">
-          এগুলো public ID (secret নয়), তাই{" "}
-          <Link href="/admin/settings" className="font-semibold text-ocean hover:underline">Settings</Link> পেজ থেকে বসানো হয়।
+          {t("These are public IDs (not secrets), so they are set on the", "এগুলো public ID (secret নয়), তাই")}{" "}
+          <Link href="/admin/settings" className="font-semibold text-ocean hover:underline">Settings</Link> {t("page.", "পেজ থেকে বসানো হয়।")}
         </p>
       </Card>
     </div>

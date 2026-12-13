@@ -10,7 +10,8 @@ import { validateCoupon } from "@/lib/coupons";
 import { effectivePrice, normalizeBdPhone } from "@/lib/format";
 import { newOrderNumber, newPublicToken } from "@/lib/orders";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
-import { sendOrderPlacedSms } from "@/lib/sms";
+import { sendOrderMessage } from "@/lib/order-messages/send";
+import { OutOfStockError, reserveStock } from "@/lib/stock";
 import { placeOrderSchema } from "@/lib/validation";
 
 export type PlaceOrderResult =
@@ -251,6 +252,8 @@ export async function placeOrder(input: unknown): Promise<PlaceOrderResult> {
           });
           if (used.count === 0) throw new CouponLimitError();
         }
+        // Take the stock now, so two buyers can't both get the last piece
+        await reserveStock(tx, lines.map((l) => ({ ...l, name: l.productName.split("|")[0].trim() })), { strict: true });
         return tx.order.create({
         data: {
           orderNumber: newOrderNumber(),
@@ -271,15 +274,19 @@ export async function placeOrder(input: unknown): Promise<PlaceOrderResult> {
           paymentMethod,
           bkashSender,
           bkashTrxId,
+          stockReserved: true,
           items: { create: lines },
+          history: { create: { status: "PENDING", by: "Customer" } },
         },
       });
       });
       // Account for this phone number (login later with an SMS code) + order SMS, after the response is sent
-      const placed = { id: order.id, phone, name: data.name };
+      const placed = { id: order.id, phone, name: data.name, orderNumber: order.orderNumber };
       after(async () => {
+        // The phone's unfinished checkout (if any) is now an order
+        await prisma.checkoutDraft.updateMany({ where: { phone: placed.phone }, data: { status: "ORDERED", orderNumber: placed.orderNumber } }).catch(() => {});
         await ensureCustomer(placed.phone, placed.name).catch((e) => console.error("ensureCustomer failed", e));
-        await sendOrderPlacedSms(placed.id).catch((e) => console.error("order SMS failed", e));
+        await sendOrderMessage(placed.id, "ORDER_PLACED");
       });
       return {
         ok: true,
@@ -296,6 +303,12 @@ export async function placeOrder(input: unknown): Promise<PlaceOrderResult> {
       };
     } catch (err) {
       if (err instanceof CouponLimitError) return { ok: false, error: "কুপন ব্যবহারের সীমা শেষ" };
+      if (err instanceof OutOfStockError) {
+        return {
+          ok: false,
+          error: err.left > 0 ? `দুঃখিত, "${err.productName}" এখন মাত্র ${err.left}টি আছে। পরিমাণ কমিয়ে আবার চেষ্টা করুন।` : `দুঃখিত, "${err.productName}" এইমাত্র স্টক শেষ হয়ে গেছে।`,
+        };
+      }
       // Order number already used: try another one
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") continue;
       console.error("placeOrder failed", err);

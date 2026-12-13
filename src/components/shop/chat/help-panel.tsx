@@ -11,9 +11,13 @@ import { WhatsAppIcon } from "../icons";
 export default function HelpPanel({
   faqs,
   onClose,
+  greeting,
+  whatsapp,
 }: {
   faqs: FaqGroup[];
   onClose: () => void;
+  greeting: string | null;
+  whatsapp: string;
 }) {
   const [query, setQuery] = useState("");
   const [topic, setTopic] = useState("all");
@@ -82,7 +86,7 @@ export default function HelpPanel({
                 কীভাবে সাহায্য করতে পারি?
               </p>
               <p className="font-bangla text-sm text-white/85">
-                উত্তর খুঁজুন বা সরাসরি কথা বলুন
+                {greeting || "উত্তর খুঁজুন বা সরাসরি কথা বলুন"}
               </p>
             </div>
             <button
@@ -144,7 +148,7 @@ export default function HelpPanel({
 
         <footer className="grid grid-cols-2 gap-2 border-t bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <a
-            href={whatsappLink("আসসালামু আলাইকুম, আমার একটি প্রশ্ন আছে।")}
+            href={whatsappLink("আসসালামু আলাইকুম, আমার একটি প্রশ্ন আছে।", whatsapp)}
             target="_blank"
             rel="noopener noreferrer"
             className="flex h-11 items-center justify-center gap-2 rounded-lg bg-whatsapp font-bold text-white hover:bg-whatsapp/90"

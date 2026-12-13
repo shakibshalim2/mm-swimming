@@ -1,11 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
-import { after } from "next/server";
 import { z } from "zod";
 import { logActivity, SYSTEM_STEADFAST } from "@/lib/activity";
 import { prisma } from "@/lib/db";
 import { getSteadfastWebhookToken } from "@/lib/integrations";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
-import { sendDeliveredSms } from "@/lib/sms";
+import { changeOrderStatus } from "@/lib/order-status";
 import { mapSteadfastStatus } from "@/lib/steadfast";
 
 /**
@@ -71,14 +70,10 @@ export async function POST(request: Request) {
       ...(courierStatus ? { courierStatus } : {}),
       ...(p.tracking_message ? { courierMessage: p.tracking_message.slice(0, 500) } : {}),
       courierUpdatedAt: new Date(),
-      // A cancelled order stays cancelled; otherwise follow the courier
-      ...(mapped && order.status !== "CANCELLED" ? { status: mapped } : {}),
     },
   });
-
-  if (mapped === "DELIVERED" && order.status !== "CANCELLED") {
-    after(() => sendDeliveredSms([order.id]).catch((e) => console.error("delivered SMS failed", e)));
-  }
+  // Follow the courier (timeline, stock, customer SMS); a cancelled order stays cancelled
+  if (mapped && mapped !== order.status) await changeOrderStatus([order.id], mapped, { by: "Steadfast", note: p.tracking_message?.slice(0, 200) });
 
   await logActivity(SYSTEM_STEADFAST, {
     action: "order.courier_webhook",

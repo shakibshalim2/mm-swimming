@@ -48,8 +48,11 @@ export async function getProfitAndLoss(range: DateRange) {
       status: true,
       total: true,
       deliveryFee: true,
+      // Money paid (or owed) back, and pieces that went back into stock
+      returns: { select: { refundAmount: true, refundStatus: true, items: { select: { orderItemId: true, quantity: true, restocked: true } } } },
       items: {
         select: {
+          id: true,
           productName: true,
           quantity: true,
           unitCost: true,
@@ -76,8 +79,11 @@ export async function getProfitAndLoss(range: DateRange) {
     const adShare = (ads.get(day) ?? 0) / (perDay.get(day) ?? 1);
     let cost = 0;
     let costMissing = false;
+    const back = (id: number) => o.returns.flatMap((r) => r.items).filter((ri) => ri.orderItemId === id && ri.restocked).reduce((n, ri) => n + ri.quantity, 0);
+    const refund = o.returns.filter((r) => r.refundStatus !== "NONE").reduce((n, r) => n + r.refundAmount, 0);
     for (const it of o.items) {
       const unit = it.unitCost ?? it.variant?.costPrice ?? it.product?.costPrice ?? null;
+      if (unit !== null) cost -= unit * back(it.id);
       if (unit === null) {
         costMissing = true;
         const m = missing.get(it.productName) ?? { name: it.productName, productId: it.product?.id ?? null, orders: 0 };
@@ -89,15 +95,16 @@ export async function getProfitAndLoss(range: DateRange) {
     if (o.status === "DELIVERED") {
       const cod = Math.round((o.total * codPct) / 100);
       const gw = Math.round((o.total * gatewayPct) / 100);
-      t.income += o.total;
+      const income = o.total - refund;
+      t.income += income;
       t.delivery += o.deliveryFee;
-      t.sales += o.total - o.deliveryFee;
+      t.sales += income - o.deliveryFee;
       t.cost += cost;
       t.courier += o.deliveryFee + cod;
       t.codFee += cod;
       t.gateway += gw;
       t.delivered++;
-      return { ...base(o), income: o.total, pending: 0, cost, costMissing, courier: o.deliveryFee + cod, adShare, profit: o.total - cost - o.deliveryFee - cod - gw - adShare };
+      return { ...base(o), income, pending: 0, cost, costMissing, courier: o.deliveryFee + cod, adShare, profit: income - cost - o.deliveryFee - cod - gw - adShare };
     }
     if (o.status === "RETURNED") {
       t.courier += o.deliveryFee;

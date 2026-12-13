@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight, ShieldCheck, ShoppingBag, Truck, Wrench } from "lucide-react";
+import { ChevronRight, ShieldCheck, ShoppingBag, Truck, Wrench, FileText } from "lucide-react";
 import { ProductGallery } from "@/components/shop/product-gallery";
 import { ProductPurchase } from "@/components/shop/product-purchase";
 import { ProductGrid, ProductGridSkeleton, Stars } from "@/components/shop/product-card";
@@ -20,8 +20,10 @@ export async function generateMetadata(props: PageProps<"/products/[slug]">): Pr
   const { slug } = await props.params;
   const product = await getProductBySlug(slug);
   if (!product) return { title: "Product not found" };
-  const { title } = splitProductName(product.name);
-  const description = product.description.replace(/[#*]+/g, "").replace(/\s+/g, " ").trim().slice(0, 160);
+  const { title: name } = splitProductName(product.name);
+  // Admin → Products → edit → SEO boxes win; otherwise made from the name and description
+  const title = product.seoTitle || name;
+  const description = product.seoDescription || product.description.replace(/[#*]+/g, "").replace(/\s+/g, " ").trim().slice(0, 160);
   return {
     title,
     description,
@@ -162,6 +164,11 @@ async function ProductContent({ params }: { params: Promise<{ slug: string }> })
           </div>
           {product.sku && <p className="mt-2 text-xs text-muted-foreground">Code: {product.sku}</p>}
           {product.shortDescription && <p className="mt-4 font-bangla text-foreground/80">{product.shortDescription}</p>}
+          {product.datasheetUrl && (
+            <a href={product.datasheetUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-ocean hover:underline">
+              <FileText className="size-4" /> ডেটাশিট / ম্যানুয়াল (PDF)
+            </a>
+          )}
           <ul className="mt-5 grid gap-2 rounded-2xl bg-shallow/50 p-4 font-bangla text-sm sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
             <li className="flex items-center gap-2"><Truck className="size-5 shrink-0 text-ocean" /> সারা দেশে ডেলিভারি</li>
             <li className="flex items-center gap-2"><ShieldCheck className="size-5 shrink-0 text-ocean" /> ক্যাশ অন ডেলিভারি</li>

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Anek_Bangla, Hind_Siliguri } from "next/font/google";
+import Script from "next/script";
 import { Toaster } from "@/components/ui/sonner";
 import { site } from "@/config/site";
 import { baseOpenGraph } from "@/lib/seo";
@@ -47,7 +48,13 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="bn" data-scroll-behavior="smooth" className={`${anek.variable} ${hind.variable} h-full antialiased`}>
+    <html lang="bn" suppressHydrationWarning data-scroll-behavior="smooth" className={`${anek.variable} ${hind.variable} h-full antialiased`}>
+      <head>
+        {/* Admin dark mode (saved per browser by the admin theme switch), applied before the first paint */}
+        <Script id="admin-theme" strategy="beforeInteractive">
+          {`try{if(location.pathname.indexOf("/admin")===0&&localStorage.getItem("mm-admin-theme")==="dark"){var h=document.documentElement;h.classList.add("dark");h.style.colorScheme="dark"}}catch(e){}`}
+        </Script>
+      </head>
       <body className="flex min-h-full flex-col">
         {children}
         <Toaster position="top-center" richColors theme="light" />

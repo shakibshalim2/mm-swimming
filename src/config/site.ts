@@ -44,8 +44,9 @@ export const site = {
   orderNotice: "কল বা WhatsApp করে যেকোনো প্রোডাক্ট অর্ডার করুন",
 } as const;
 
-export function whatsappLink(message?: string): string {
-  const base = `https://wa.me/${site.whatsappNumber}`;
+/** WhatsApp chat link. number: digits with country code (default: the shop's number). */
+export function whatsappLink(message?: string, number: string = site.whatsappNumber): string {
+  const base = `https://wa.me/${number}`;
   return message ? `${base}?text=${encodeURIComponent(message)}` : base;
 }
 

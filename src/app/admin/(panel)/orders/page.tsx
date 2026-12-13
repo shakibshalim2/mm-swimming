@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Download, Plus } from "lucide-react";
+import { AutoRefresh } from "@/components/admin/auto-refresh";
 import { OrderFilterBar, StatusTabs } from "@/components/admin/orders-filters";
 import { OrdersTable } from "@/components/admin/orders-table";
 import { PageHeader } from "@/components/admin/ui";
 import { buttonVariants } from "@/components/ui/button";
+import { makeT } from "@/lib/admin-i18n";
+import { getAdminLang } from "@/lib/admin-lang";
 import { requirePermissionPage } from "@/lib/auth";
 import { riskByPhone } from "@/lib/customers";
 import { prisma } from "@/lib/db";
@@ -18,12 +21,16 @@ import { steadfastReady } from "@/lib/integrations";
 import { hasPermission } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
+// Reads the login session on every request, so navigations here are not instant
+export const instant = false;
+
 export const metadata: Metadata = { title: "Orders" };
 
 const PAGE_SIZE = 30;
 
 export default async function OrdersPage(props: PageProps<"/admin/orders">) {
-  const admin = await requirePermissionPage("orders");
+  const [admin, lang] = await Promise.all([requirePermissionPage("orders"), getAdminLang()]);
+  const t = makeT(lang);
   const sp = await props.searchParams;
   const filters = parseOrderFilters(sp);
   const rawPage = Array.isArray(sp.page) ? sp.page[0] : sp.page;
@@ -58,25 +65,26 @@ export default async function OrdersPage(props: PageProps<"/admin/orders">) {
   return (
     <>
       <PageHeader
-        title="Orders"
-        description={`${total} টি অর্ডার`}
+        title={t("Orders", "অর্ডার")}
+        description={t(`${total} orders`, `${total} টি অর্ডার`)}
         actions={
           <>
+            <AutoRefresh />
             <a
               href={`/admin/orders/export${exportQs ? `?${exportQs}` : ""}`}
               className={cn(buttonVariants({ variant: "outline" }), "h-9")}
             >
-              <Download /> Export CSV
+              <Download /> {t("Export CSV", "CSV নামান")}
             </a>
             <Link href="/admin/orders/new" className={cn(buttonVariants(), "h-9")}>
-              <Plus /> New order
+              <Plus /> {t("New order", "নতুন অর্ডার")}
             </Link>
           </>
         }
       />
 
-      <StatusTabs filters={filters} href={href} countBy={countBy} allCount={allCount} />
-      <OrderFilterBar filters={filters} href={href} />
+      <StatusTabs filters={filters} href={href} countBy={countBy} allCount={allCount} t={t} />
+      <OrderFilterBar filters={filters} href={href} t={t} />
 
       <OrdersTable
         steadfastReady={await steadfastReady()}
@@ -98,25 +106,27 @@ export default async function OrdersPage(props: PageProps<"/admin/orders">) {
           createdAt: o.createdAt.toISOString(),
           consignmentId: o.consignmentId,
           address: [o.address, o.areaName, o.zoneName, o.cityName].filter(Boolean).join(", "),
-          items: (o.items[0]?.productName ?? "—") + (o._count.items > 1 ? ` +${o._count.items - 1} more` : ""),
+          items: (o.items[0]?.productName ?? "—") + (o._count.items > 1 ? t(` +${o._count.items - 1} more`, ` +আরও ${o._count.items - 1}টি`) : ""),
           risk: risks.get(o.phone) ?? { level: "new", score: null },
           paymentMethod: o.paymentMethod,
           bkashTrxId: o.bkashTrxId,
+          paymentStatus: o.paymentStatus,
+          paidAmount: o.paidAmount,
         }))}
       />
 
       {pageCount > 1 && (
         <nav className="mt-4 flex items-center justify-between text-sm" aria-label="Pagination">
-          <span className="text-muted-foreground">Page {page} of {pageCount}</span>
+          <span className="text-muted-foreground">{t(`Page ${page} of ${pageCount}`, `পেজ ${page} / ${pageCount}`)}</span>
           <div className="flex gap-2">
             {page > 1 && (
               <Link href={href({ page: page - 1 })} className="rounded-md border bg-card px-3 py-1.5 font-semibold hover:border-ocean">
-                Previous
+                {t("Previous", "আগের")}
               </Link>
             )}
             {page < pageCount && (
               <Link href={href({ page: page + 1 })} className="rounded-md border bg-card px-3 py-1.5 font-semibold hover:border-ocean">
-                Next
+                {t("Next", "পরের")}
               </Link>
             )}
           </div>

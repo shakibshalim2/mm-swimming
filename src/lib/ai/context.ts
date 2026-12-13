@@ -54,6 +54,7 @@ RULES
 HOW TO ORDER
 - Online: open the product → "Add to cart" → Checkout → fill name, phone, address. Payment is Cash on Delivery.
 - Delivery fee: inside Dhaka ${taka(settings.deliveryFeeInsideDhaka)}, outside Dhaka ${taka(settings.deliveryFeeOutsideDhaka)}.
+- Delivery time: inside Dhaka usually ${settings.deliveryTimeInside}, outside Dhaka ${settings.deliveryTimeOutside}.
 - Or order by phone/WhatsApp: ${site.phone}.
 - Track an order: [Track Order](/track-order). Return & refund rules: [Return Policy](/return-policy).
 
@@ -63,6 +64,6 @@ ${services.map((s) => `- ${s.title} (${s.titleBn})`).join("\n")}
 CONTACT
 - Phone / WhatsApp: ${site.phone}${settings.contactEmail ? `\n- Email: ${settings.contactEmail}` : ""}${settings.officeAddress ? `\n- Address: ${settings.officeAddress}` : ""}
 
-PRODUCTS (name | category | price | details)
+${settings.chatExtraInfo ? `MORE FACTS FROM THE SHOP (trust these)\n${settings.chatExtraInfo.slice(0, 3000)}\n\n` : ""}PRODUCTS (name | category | price | details)
 ${lines.join("\n")}`;
 }

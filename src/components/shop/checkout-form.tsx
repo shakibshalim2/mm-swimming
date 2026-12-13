@@ -18,6 +18,7 @@ import { CheckoutCoupon, type AppliedCoupon } from "./checkout-coupon";
 import { CheckoutPayment, type PaymentChoice } from "./checkout-payment";
 import { CheckoutSuggestions } from "./checkout-suggestions";
 import { useCartSync } from "./use-cart-sync";
+import { useCheckoutDraft } from "./use-checkout-draft";
 
 type Option = { id: number; name: string };
 
@@ -94,6 +95,9 @@ export function CheckoutForm({
 
   const city = cities.find((c) => String(c.id) === cityId);
   const list = hydrated ? items : [];
+  const draftName = useWatch({ control, name: "name" });
+  const draftPhone = useWatch({ control, name: "phone" });
+  useCheckoutDraft({ phone: draftPhone ?? "", name: draftName ?? "", location: city?.name ?? "", items: list });
   const subtotal = cartSubtotal(list);
   const deliveryFee = city ? (city.insideDhaka ? fees.inside : fees.outside) : null;
   // Shown only while the cart is the same as when the code was applied; the server decides the real discount
@@ -155,8 +159,8 @@ export function CheckoutForm({
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-8 grid gap-8 lg:grid-cols-[1fr_400px]">
       <div className="space-y-6">
-        <fieldset className="rounded-md border bg-card p-5 md:p-6">
-          <legend className="px-1 text-lg font-bold text-ocean-deep">যোগাযোগের তথ্য</legend>
+        <fieldset className="rounded-md border bg-card p-5 md:p-6 [&>legend+*]:clear-both">
+          <legend className="float-left mb-4 w-full font-display text-lg font-bold text-ocean-deep">যোগাযোগের তথ্য</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="আপনার নাম *" error={errors.name?.message} htmlFor="name">
               <input id="name" maxLength={100} autoComplete="name" className={fieldClass} aria-invalid={!!errors.name} {...register("name")} />
@@ -180,8 +184,8 @@ export function CheckoutForm({
           </div>
         </fieldset>
 
-        <fieldset className="rounded-md border bg-card p-5 md:p-6">
-          <legend className="px-1 text-lg font-bold text-ocean-deep">ডেলিভারি ঠিকানা</legend>
+        <fieldset className="rounded-md border bg-card p-5 md:p-6 [&>legend+*]:clear-both">
+          <legend className="float-left mb-4 w-full font-display text-lg font-bold text-ocean-deep">ডেলিভারি ঠিকানা</legend>
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="জেলা / শহর *" error={errors.cityId?.message} htmlFor="cityId">
               <select
@@ -275,8 +279,8 @@ export function CheckoutForm({
           </div>
         </fieldset>
 
-        <fieldset className="rounded-md border bg-card p-5 md:p-6">
-          <legend className="px-1 text-lg font-bold text-ocean-deep">পেমেন্ট</legend>
+        <fieldset className="rounded-md border bg-card p-5 md:p-6 [&>legend+*]:clear-both">
+          <legend className="float-left mb-4 w-full font-display text-lg font-bold text-ocean-deep">পেমেন্ট</legend>
           <CheckoutPayment value={payment} onChange={setPayment} bkashNumber={bkashNumber} total={total} />
         </fieldset>
 

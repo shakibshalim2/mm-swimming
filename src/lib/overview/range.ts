@@ -3,12 +3,12 @@ const DHAKA_OFFSET = 6 * 60 * 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
 
 export const RANGE_PRESETS = [
-  { key: "today", label: "আজ" },
-  { key: "yesterday", label: "গতকাল" },
-  { key: "7d", label: "শেষ ৭ দিন" },
-  { key: "30d", label: "শেষ ৩০ দিন" },
-  { key: "month", label: "এই মাস" },
-  { key: "all", label: "সব সময়" },
+  { key: "today", label: { en: "Today", bn: "আজ" } },
+  { key: "yesterday", label: { en: "Yesterday", bn: "গতকাল" } },
+  { key: "7d", label: { en: "Last 7 days", bn: "শেষ ৭ দিন" } },
+  { key: "30d", label: { en: "Last 30 days", bn: "শেষ ৩০ দিন" } },
+  { key: "month", label: { en: "This month", bn: "এই মাস" } },
+  { key: "all", label: { en: "All time", bn: "সব সময়" } },
 ] as const;
 
 export type RangeKey = (typeof RANGE_PRESETS)[number]["key"] | "custom";
@@ -32,14 +32,14 @@ function parseInputDate(v: string | undefined): Date | null {
 }
 
 const fmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Dhaka" });
-const show = (from: Date | null, to: Date) => {
-  if (!from) return "শুরু থেকে আজ পর্যন্ত";
+const show = (from: Date | null, to: Date, lang: "bn" | "en") => {
+  if (!from) return lang === "en" ? "From the start until today" : "শুরু থেকে আজ পর্যন্ত";
   const last = new Date(to.getTime() - 1);
   return dhakaDateInput(from) === dhakaDateInput(last) ? fmt.format(from) : `${fmt.format(from)} – ${fmt.format(last)}`;
 };
 
 /** Reads ?range=…&from=…&to=… (to is inclusive). Defaults to today. */
-export function parseRange(sp: Record<string, string | string[] | undefined>, now = new Date()): DateRange {
+export function parseRange(sp: Record<string, string | string[] | undefined>, lang: "bn" | "en" = "bn", now = new Date()): DateRange {
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : (sp[k] as string | undefined));
   const today = dhakaMidnight(now);
   const tomorrow = new Date(today.getTime() + DAY);
@@ -62,18 +62,19 @@ export function parseRange(sp: Record<string, string | string[] | undefined>, no
   }
 
   const valid = key === "custom" || RANGE_PRESETS.some((p) => p.key === key) ? key : "today";
-  return { key: valid, from, to, label: show(from, to), fromInput: from ? dhakaDateInput(from) : "", toInput: dhakaDateInput(new Date(to.getTime() - 1)) };
+  return { key: valid, from, to, label: show(from, to, lang), fromInput: from ? dhakaDateInput(from) : "", toInput: dhakaDateInput(new Date(to.getTime() - 1)) };
 }
 
 /** Greeting for the current Dhaka hour. */
-export function greeting(now = new Date()): string {
+export function greeting(lang: "bn" | "en" = "bn", now = new Date()): string {
   const h = new Date(now.getTime() + DHAKA_OFFSET).getUTCHours();
-  if (h < 5) return "শুভ রাত্রি";
-  if (h < 12) return "শুভ সকাল";
-  if (h < 16) return "শুভ দুপুর";
-  if (h < 18) return "শুভ বিকেল";
-  if (h < 21) return "শুভ সন্ধ্যা";
-  return "শুভ রাত্রি";
+  const en = lang === "en";
+  if (h < 5) return en ? "Good night" : "শুভ রাত্রি";
+  if (h < 12) return en ? "Good morning" : "শুভ সকাল";
+  if (h < 16) return en ? "Good afternoon" : "শুভ দুপুর";
+  if (h < 18) return en ? "Good afternoon" : "শুভ বিকেল";
+  if (h < 21) return en ? "Good evening" : "শুভ সন্ধ্যা";
+  return en ? "Good night" : "শুভ রাত্রি";
 }
 
 export const DAY_MS = DAY;

@@ -4,11 +4,16 @@ import Link from "next/link";
 import type { Prisma } from "@/generated/prisma/client";
 import { Card, PageHeader, Pill, inputClass } from "@/components/admin/ui";
 import { fieldLabel } from "@/lib/activity";
+import { makeT } from "@/lib/admin-i18n";
+import { getAdminLang } from "@/lib/admin-lang";
 import { requireOwnerPage } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { dhakaDayStart, dhakaDaysAgo } from "@/lib/orders";
 import { cn } from "@/lib/utils";
+
+// Reads the login session on every request, so navigations here are not instant
+export const instant = false;
 
 export const metadata: Metadata = { title: "Activity history" };
 
@@ -66,7 +71,8 @@ function Details({ value }: { value: Prisma.JsonValue }) {
 }
 
 export default async function ActivityPage(props: PageProps<"/admin/activity">) {
-  await requireOwnerPage();
+  const [, lang] = await Promise.all([requireOwnerPage(), getAdminLang()]);
+  const t = makeT(lang);
   const sp = await props.searchParams;
   const userParam = one(sp.user);
   const section = one(sp.section);
@@ -122,39 +128,42 @@ export default async function ActivityPage(props: PageProps<"/admin/activity">) 
 
   return (
     <>
-      <PageHeader title="Activity history" description={`কে কখন কী করেছেন — ${total} টি রেকর্ড। এটি শুধু Main admin দেখতে পারেন।`} />
+      <PageHeader
+        title={t("Activity history", "কাজের ইতিহাস")}
+        description={t(`Who did what and when: ${total} records. Only the main admin can see this.`, `কে কখন কী করেছেন: ${total} টি রেকর্ড। এটি শুধু মূল অ্যাডমিন দেখতে পারেন।`)}
+      />
 
       <Card className="mb-4 p-3">
         <Form action="/admin/activity" className="flex flex-wrap items-end gap-2">
-          <select name="user" defaultValue={userParam ?? ""} aria-label="User" className={cn(inputClass, "w-auto")}>
-            <option value="">সবাই</option>
+          <select name="user" defaultValue={userParam ?? ""} aria-label={t("Person", "ব্যক্তি")} className={cn(inputClass, "w-auto")}>
+            <option value="">{t("Everyone", "সবাই")}</option>
             {users.map((u) => (
               <option key={u.id} value={u.id}>{u.name}{u.role === "OWNER" ? " (Main admin)" : ""}</option>
             ))}
             <option value="system">Steadfast (auto)</option>
           </select>
-          <select name="section" defaultValue={section ?? ""} aria-label="Section" className={cn(inputClass, "w-auto")}>
-            <option value="">All sections</option>
+          <select name="section" defaultValue={section ?? ""} aria-label={t("Section", "অংশ")} className={cn(inputClass, "w-auto")}>
+            <option value="">{t("All sections", "সব অংশ")}</option>
             {Object.entries(SECTIONS).map(([k, label]) => (
               <option key={k} value={k}>{label}</option>
             ))}
           </select>
-          <input name="q" defaultValue={q} maxLength={100} placeholder="Order no, product, নাম…" aria-label="Search" className={cn(inputClass, "w-56")} />
+          <input name="q" defaultValue={q} maxLength={100} placeholder={t("Order no, product, name…", "অর্ডার নং, প্রোডাক্ট, নাম…")} aria-label={t("Search", "খুঁজুন")} className={cn(inputClass, "w-56")} />
           <label className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
-            From <input type="date" name="from" defaultValue={from} max={today} className={cn(inputClass, "w-auto")} />
+            {t("From", "থেকে")} <input type="date" name="from" defaultValue={from} max={today} className={cn(inputClass, "w-auto")} />
           </label>
           <label className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
-            To <input type="date" name="to" defaultValue={to} max={today} className={cn(inputClass, "w-auto")} />
+            {t("To", "পর্যন্ত")} <input type="date" name="to" defaultValue={to} max={today} className={cn(inputClass, "w-auto")} />
           </label>
-          <button className="h-9 rounded-md bg-ocean px-4 text-sm font-semibold text-white hover:bg-ocean-deep">Filter</button>
+          <button className="h-9 rounded-md bg-ocean px-4 text-sm font-semibold text-white hover:bg-ocean-deep">{t("Filter", "ফিল্টার")}</button>
           {(userParam || section || q || from || to) && (
-            <Link href="/admin/activity" className="self-center text-sm font-semibold text-ocean hover:underline">Clear</Link>
+            <Link href="/admin/activity" className="self-center text-sm font-semibold text-ocean hover:underline">{t("Clear", "মুছুন")}</Link>
           )}
         </Form>
       </Card>
 
       {logs.length === 0 ? (
-        <Card className="p-12 text-center text-sm text-muted-foreground">কোনো রেকর্ড নেই।</Card>
+        <Card className="p-12 text-center text-sm text-muted-foreground">{t("No records.", "কোনো রেকর্ড নেই।")}</Card>
       ) : (
         <Card className="divide-y">
           {logs.map((log) => (
@@ -176,7 +185,7 @@ export default async function ActivityPage(props: PageProps<"/admin/activity">) 
                 <p className="font-bangla text-sm">{log.summary}</p>
                 {log.details !== null && (
                   <details className="rounded-md bg-muted/50 px-3 py-1.5">
-                    <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">বিস্তারিত</summary>
+                    <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">{t("Details", "বিস্তারিত")}</summary>
                     <div className="mt-2">
                       <Details value={log.details} />
                     </div>
@@ -190,10 +199,10 @@ export default async function ActivityPage(props: PageProps<"/admin/activity">) 
 
       {pageCount > 1 && (
         <nav className="mt-4 flex items-center justify-between text-sm" aria-label="Pagination">
-          <span className="text-muted-foreground">Page {page} of {pageCount}</span>
+          <span className="text-muted-foreground">{t(`Page ${page} of ${pageCount}`, `পেজ ${page} / ${pageCount}`)}</span>
           <div className="flex gap-2">
-            {page > 1 && <Link href={href({ page: page - 1 })} className="rounded-md border bg-card px-3 py-1.5 font-semibold hover:border-ocean">Previous</Link>}
-            {page < pageCount && <Link href={href({ page: page + 1 })} className="rounded-md border bg-card px-3 py-1.5 font-semibold hover:border-ocean">Next</Link>}
+            {page > 1 && <Link href={href({ page: page - 1 })} className="rounded-md border bg-card px-3 py-1.5 font-semibold hover:border-ocean">{t("Previous", "আগের")}</Link>}
+            {page < pageCount && <Link href={href({ page: page + 1 })} className="rounded-md border bg-card px-3 py-1.5 font-semibold hover:border-ocean">{t("Next", "পরের")}</Link>}
           </div>
         </nav>
       )}

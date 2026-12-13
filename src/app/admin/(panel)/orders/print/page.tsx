@@ -5,6 +5,9 @@ import { requirePermissionPage } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { formatDateTime, formatPrice } from "@/lib/format";
 
+// Reads the login session on every request, so navigations here are not instant
+export const instant = false;
+
 export const metadata: Metadata = { title: "Print invoices" };
 
 export default async function PrintInvoicesPage(props: PageProps<"/admin/orders/print">) {
@@ -16,14 +19,16 @@ export default async function PrintInvoicesPage(props: PageProps<"/admin/orders/
     .filter((n) => Number.isInteger(n) && n > 0)
     .slice(0, 200);
 
-  const orders = ids.length
-    ? await prisma.order.findMany({ where: { id: { in: ids } }, include: { items: true }, orderBy: { id: "asc" } })
-    : [];
+  const [orders, s] = await Promise.all([
+    ids.length ? prisma.order.findMany({ where: { id: { in: ids } }, include: { items: true }, orderBy: { id: "asc" } }) : [],
+    prisma.siteSetting.findUnique({ where: { id: 1 }, select: { legalName: true, tradeLicense: true, tinNumber: true, binNumber: true, hotline: true, officeAddress: true, contactEmail: true } }),
+  ]);
+  const legal = [s?.tradeLicense && `Trade License: ${s.tradeLicense}`, s?.tinNumber && `TIN: ${s.tinNumber}`, s?.binNumber && `BIN: ${s.binNumber}`].filter(Boolean).join(" · ");
 
   return (
     <div className="print:m-0">
       <div className="mb-4 flex items-center justify-between print:hidden">
-        <p className="text-sm text-muted-foreground">{orders.length} invoice</p>
+        <p className="text-sm text-muted-foreground">{orders.length} invoice{orders.length === 1 ? "" : "s"}</p>
         <PrintButton />
       </div>
       {orders.length === 0 && <p className="text-sm text-muted-foreground">No orders selected.</p>}
@@ -32,8 +37,13 @@ export default async function PrintInvoicesPage(props: PageProps<"/admin/orders/
           <section key={o.id} className="break-after-page rounded-lg border bg-white p-6 text-sm text-black print:rounded-none print:border-0 print:p-0">
             <header className="flex items-start justify-between border-b pb-4">
               <div>
-                <p className="text-xl font-extrabold">{site.name}</p>
-                <p>{site.phone} · WhatsApp {site.phone}</p>
+                <p className="text-xl font-extrabold">{s?.legalName || site.name}</p>
+                {s?.officeAddress && <p>{s.officeAddress}</p>}
+                <p>
+                  {s?.hotline || site.phone} · WhatsApp {site.phone}
+                  {s?.contactEmail ? ` · ${s.contactEmail}` : ""}
+                </p>
+                {legal && <p className="text-xs">{legal}</p>}
               </div>
               <div className="text-right">
                 <p className="text-lg font-bold">INVOICE</p>
@@ -51,7 +61,9 @@ export default async function PrintInvoicesPage(props: PageProps<"/admin/orders/
               </div>
               <div className="text-right">
                 <p className="text-xs font-bold uppercase">Payment</p>
-                <p className="font-semibold">Cash on Delivery</p>
+                <p className="font-semibold">{o.paymentMethod === "BKASH" ? "bKash" : "Cash on Delivery"}</p>
+                <p>{o.paymentStatus === "PAID" ? "Paid in full" : o.paymentStatus === "PARTIAL" ? `Advance paid ${formatPrice(o.paidAmount)}` : "Unpaid"}</p>
+                {o.paymentRef && <p>Ref: {o.paymentRef}</p>}
                 {o.trackingCode && <p>Tracking: {o.trackingCode}</p>}
                 {o.courier && <p>Courier: {o.courier}</p>}
               </div>
@@ -80,9 +92,15 @@ export default async function PrintInvoicesPage(props: PageProps<"/admin/orders/
               <div className="flex justify-between"><span>Subtotal</span><span>{formatPrice(o.subtotal)}</span></div>
               {o.discount > 0 && <div className="flex justify-between"><span>Discount</span><span>−{formatPrice(o.discount)}</span></div>}
               <div className="flex justify-between"><span>Delivery</span><span>{formatPrice(o.deliveryFee)}</span></div>
-              <div className="flex justify-between border-t pt-1 text-base font-bold"><span>Collect (COD)</span><span>{formatPrice(o.total)}</span></div>
+              <div className="flex justify-between border-t pt-1 font-semibold"><span>Total</span><span>{formatPrice(o.total)}</span></div>
+              {o.paidAmount > 0 && <div className="flex justify-between"><span>Paid</span><span>−{formatPrice(o.paidAmount)}</span></div>}
+              <div className="flex justify-between border-t pt-1 text-base font-bold"><span>Collect (COD)</span><span>{formatPrice(Math.max(0, o.total - o.paidAmount))}</span></div>
             </div>
             {o.note && <p className="mt-4 text-xs">Note: {o.note}</p>}
+            <div className="mt-10 grid grid-cols-2 gap-8 text-xs">
+              <p className="border-t pt-1">Customer received by</p>
+              <p className="border-t pt-1 text-right">For {s?.legalName || site.name}</p>
+            </div>
           </section>
         ))}
       </div>

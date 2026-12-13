@@ -24,7 +24,7 @@ async function PolicyLinks() {
     .filter((p) => p.enabled)
     .map((p) => (
       <li key={p.slug}>
-        <Link href={`/${p.slug}`} className="hover:text-aqua">
+        <Link href={`/${p.slug}`} className="inline-block py-1 hover:text-aqua">
           {p.label}
         </Link>
       </li>
@@ -37,7 +37,7 @@ async function CategoryItems() {
   const cats = shopCategories(await getCategories()).slice(0, 4);
   return cats.map((c) => (
     <li key={c.id}>
-      <Link href={`/products?category=${c.slug}`} className="hover:text-aqua">
+      <Link href={`/products?category=${c.slug}`} className="inline-block py-1 hover:text-aqua">
         {c.name}
       </Link>
     </li>
@@ -80,10 +80,10 @@ export function Footer() {
 
         <div className="col-span-2 sm:col-span-1">
           <h2 className="mb-4 text-base font-semibold text-white">Services</h2>
-          <ul className="space-y-2 text-sm">
+          <ul className="space-y-1 text-sm">
             {services.slice(0, 6).map((s) => (
               <li key={s.title}>
-                <Link href="/#services" className="hover:text-aqua">
+                <Link href="/#services" className="inline-block py-1 hover:text-aqua">
                   {s.title}
                 </Link>
               </li>
@@ -93,23 +93,23 @@ export function Footer() {
 
         <div>
           <h2 className="mb-4 text-base font-semibold text-white">Shop</h2>
-          <ul className="space-y-2 text-sm">
-            <li><Link href="/products" className="hover:text-aqua">All Products</Link></li>
+          <ul className="space-y-1 text-sm">
+            <li><Link href="/products" className="inline-block py-1 hover:text-aqua">All Products</Link></li>
             <Suspense fallback={null}>
               <CategoryItems />
             </Suspense>
-            <li><Link href="/track-order" className="hover:text-aqua">Track Order</Link></li>
-            <li><Link href="/checkout" className="hover:text-aqua">Checkout</Link></li>
+            <li><Link href="/track-order" className="inline-block py-1 hover:text-aqua">Track Order</Link></li>
+            <li><Link href="/checkout" className="inline-block py-1 hover:text-aqua">Checkout</Link></li>
           </ul>
         </div>
 
         <div>
           <h2 className="mb-4 text-base font-semibold text-white">Company</h2>
-          <ul className="space-y-2 text-sm">
-            <li><Link href="/about" className="hover:text-aqua">About Us</Link></li>
-            <li><Link href="/contact" className="hover:text-aqua">Contact / Get a Quote</Link></li>
-            <li><Link href="/#faq" className="hover:text-aqua">FAQ</Link></li>
-            <li><Link href="/#pool-calculator" className="hover:text-aqua">Pool Calculator</Link></li>
+          <ul className="space-y-1 text-sm">
+            <li><Link href="/about" className="inline-block py-1 hover:text-aqua">About Us</Link></li>
+            <li><Link href="/contact" className="inline-block py-1 hover:text-aqua">Contact / Get a Quote</Link></li>
+            <li><Link href="/#faq" className="inline-block py-1 hover:text-aqua">FAQ</Link></li>
+            <li><Link href="/#pool-calculator" className="inline-block py-1 hover:text-aqua">Pool Calculator</Link></li>
             <Suspense fallback={null}>
               <PolicyLinks />
             </Suspense>

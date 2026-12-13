@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { ConfirmButton } from "../confirm-button";
 import { Card, inputClass } from "../ui";
 import { useAction } from "../use-action";
+import { useT } from "../prefs";
 
 export type SpendRow = { id: number; day: string; amount: number; note: string | null; fromMeta: boolean };
 type Draft = { id?: number; day: string; amount: string; note: string };
@@ -20,6 +21,7 @@ export function AdSpendList({ rows, today, canDelete, metaConnected }: { rows: S
   const [draft, setDraft] = useState<Draft | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const { run, pending, busy } = useAction();
+  const t = useT();
   const toggle = (id: number) => setSelected((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set(s).add(id)));
 
   const save = () => {
@@ -29,14 +31,14 @@ export function AdSpendList({ rows, today, canDelete, metaConnected }: { rows: S
 
   const editor = draft && (
     <div className="grid gap-2 border-b bg-shallow/60 p-3 sm:grid-cols-[10rem_10rem_1fr_auto] sm:items-center md:px-5">
-      <input type="date" value={draft.day} max={today} onChange={(e) => setDraft({ ...draft, day: e.target.value })} className={inputClass} aria-label="তারিখ" />
-      <input type="number" step="0.01" min={0} value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} placeholder="খরচ (৳)" className={inputClass} aria-label="খরচ (৳)" />
-      <input value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} maxLength={200} placeholder="নোট (যেমন Boost, Google Ads)" className={inputClass} aria-label="নোট" />
+      <input type="date" value={draft.day} max={today} onChange={(e) => setDraft({ ...draft, day: e.target.value })} className={inputClass} aria-label={t("Date", "তারিখ")} />
+      <input type="number" step="0.01" min={0} value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} placeholder={t("Spend (৳)", "খরচ (৳)")} className={inputClass} aria-label={t("Spend (৳)", "খরচ (৳)")} />
+      <input value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} maxLength={200} placeholder={t("Note (e.g. Boost, Google Ads)", "নোট (যেমন Boost, Google Ads)")} className={inputClass} aria-label={t("Note", "নোট")} />
       <div className="flex gap-2">
         <Button type="button" onClick={save} disabled={pending || !draft.amount}>
-          {busy("save") ? <Loader2 className="animate-spin" /> : <Save />} সেভ
+          {busy("save") ? <Loader2 className="animate-spin" /> : <Save />} {t("Save", "সেভ")}
         </Button>
-        <Button type="button" variant="outline" onClick={() => setDraft(null)} aria-label="বাতিল">
+        <Button type="button" variant="outline" onClick={() => setDraft(null)} aria-label={t("Cancel", "বাতিল")}>
           <X />
         </Button>
       </div>
@@ -46,26 +48,29 @@ export function AdSpendList({ rows, today, canDelete, metaConnected }: { rows: S
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 md:px-5">
-        <p className="font-bold text-ocean-deep">খরচের তালিকা</p>
+        <p className="font-bold text-ocean-deep">{t("Spend list", "খরচের তালিকা")}</p>
         <div className="flex flex-wrap gap-2">
           {selected.size > 0 && canDelete && (
-            <ConfirmButton title={`${selected.size} টি এন্ট্রি ডিলিট করবেন?`} description="Meta থেকে আসা দিন পরের sync-এ আবার আসবে।" onConfirm={() => run("del", () => deleteAdSpends([...selected]), () => setSelected(new Set()))} disabled={pending}>
-              <Trash2 /> ডিলিট ({selected.size})
+            <ConfirmButton title={t(`Delete ${selected.size} entries?`, `${selected.size} টি এন্ট্রি ডিলিট করবেন?`)} description={t("Days that came from Meta come back on the next sync.", "Meta থেকে আসা দিন পরের sync-এ আবার আসবে।")} onConfirm={() => run("del", () => deleteAdSpends([...selected]), () => setSelected(new Set()))} disabled={pending}>
+              <Trash2 /> {t("Delete", "ডিলিট")} ({selected.size})
             </ConfirmButton>
           )}
           {metaConnected && (
             <Button type="button" variant="outline" disabled={pending} onClick={() => run("sync", syncAdSpend)}>
-              {busy("sync") ? <Loader2 className="animate-spin" /> : <RefreshCw />} Meta থেকে আনুন
+              {busy("sync") ? <Loader2 className="animate-spin" /> : <RefreshCw />} {t("Sync from Meta", "Meta থেকে আনুন")}
             </Button>
           )}
           <Button type="button" onClick={() => setDraft({ day: today, amount: "", note: "" })} disabled={pending}>
-            <Plus /> নতুন খরচ
+            <Plus /> {t("New spend", "নতুন খরচ")}
           </Button>
         </div>
       </div>
       {draft && !draft.id && editor}
       {rows.length === 0 ? (
-        <p className="px-5 py-8 text-center font-bangla text-muted-foreground">এখনো কোনো খরচ নেই। &ldquo;নতুন খরচ&rdquo; দিয়ে যোগ করুন{metaConnected ? " বা Meta থেকে আনুন" : ""}।</p>
+        <p className="px-5 py-8 text-center font-bangla text-muted-foreground">{t(
+            `No spend yet. Add one with “New spend”${metaConnected ? " or sync from Meta" : ""}.`,
+            `এখনো কোনো খরচ নেই। “নতুন খরচ” দিয়ে যোগ করুন${metaConnected ? " বা Meta থেকে আনুন" : ""}।`,
+          )}</p>
       ) : (
         <ul className="divide-y">
           {rows.map((r) =>
